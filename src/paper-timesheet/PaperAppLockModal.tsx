@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Delete, KeyRound, Lock, Unlock, X } from 'lucide-react';
 
 export const PAPER_APP_PASSCODE = '12369';
@@ -18,6 +18,8 @@ export const PaperAppLockModal: React.FC<PaperAppLockModalProps> = ({
 }) => {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const codeRef = useRef(code);
+  codeRef.current = code;
 
   useEffect(() => {
     if (open) {
@@ -44,6 +46,9 @@ export const PaperAppLockModal: React.FC<PaperAppLockModalProps> = ({
         if (!hideClose) onClose();
         return;
       }
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
       if (e.key >= '0' && e.key <= '9') {
         setError('');
         setCode((prev) => (prev.length < 12 ? prev + e.key : prev));
@@ -51,10 +56,8 @@ export const PaperAppLockModal: React.FC<PaperAppLockModalProps> = ({
         setError('');
         setCode((prev) => prev.slice(0, -1));
       } else if (e.key === 'Enter') {
-        setCode((curr) => {
-          tryUnlock(curr);
-          return curr === PAPER_APP_PASSCODE ? '' : '';
-        });
+        e.preventDefault();
+        tryUnlock(codeRef.current);
       }
     };
     window.addEventListener('keydown', onKeyDown);

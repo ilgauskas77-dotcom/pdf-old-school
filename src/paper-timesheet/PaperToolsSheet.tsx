@@ -28,6 +28,7 @@ import {
   savePaperSites,
 } from './storage';
 import type { PaperSavedSite, PaperSheetData, PenInkColor } from './types';
+import { PaperAppLockModal } from './PaperAppLockModal';
 
 type ToolTab = 'work' | 'sites' | 'summary' | 'sheet';
 
@@ -71,6 +72,7 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
   const [newTown, setNewTown] = useState('');
 
   const [hourlyRate, setHourlyRate] = useState<number>(() => loadPaperHourlyRate());
+  const [zipLockOpen, setZipLockOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const totals = useMemo(() => computePaperAppTotals(sheet), [sheet]);
@@ -221,10 +223,11 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
   ];
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Paper Timesheet Tools"
+    <>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Paper Timesheet Tools"
       className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -647,9 +650,7 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
               {onDownloadZip && (
                 <button
                   type="button"
-                  onClick={() => {
-                    onDownloadZip();
-                  }}
+                  onClick={() => setZipLockOpen(true)}
                   className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold flex items-center justify-between cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
@@ -699,6 +700,16 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
           )}
         </div>
       </div>
-    </div>
+      </div>
+
+      <PaperAppLockModal
+        open={zipLockOpen}
+        onClose={() => setZipLockOpen(false)}
+        onUnlock={() => {
+          setZipLockOpen(false);
+          onDownloadZip?.();
+        }}
+      />
+    </>
   );
 };
