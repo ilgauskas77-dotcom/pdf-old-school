@@ -329,7 +329,7 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
               <button
                 type="button"
                 onClick={handleStartNextWeek}
-                className="w-full min-h-[46px] px-3.5 rounded-xl bg-[#162d4b] hover:bg-[#1e3d66] dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-slate-950 text-xs sm:text-sm font-bold flex items-center justify-between gap-2 cursor-pointer"
+                className="w-full min-h-[46px] px-3.5 rounded-xl bg-[#162d4b] hover:bg-[#1e3d66] text-white text-xs sm:text-sm font-bold flex items-center justify-between gap-2 cursor-pointer"
               >
                 <span className="flex items-center gap-2">
                   <CalendarPlus className="w-4 h-4 shrink-0" />
@@ -347,7 +347,7 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
               <button
                 type="button"
                 onClick={() => saveCurrentToHistory(false)}
-                className="w-full min-h-[42px] px-3.5 rounded-xl bg-[#162d4b] hover:bg-[#1e3d66] dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full min-h-[42px] px-3.5 rounded-xl bg-[#162d4b] hover:bg-[#1e3d66] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Save className="w-4 h-4 shrink-0" />
                 <span>Save Current Week ({history.length})</span>
