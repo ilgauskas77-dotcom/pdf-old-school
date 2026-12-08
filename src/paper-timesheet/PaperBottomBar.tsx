@@ -47,7 +47,7 @@ interface PaperBottomBarProps {
   onClearDaysOnly: () => void;
   onClearSignature: () => void;
   onClearAll: () => void;
-  onOpenSignature: () => void;
+  toolsOpen: boolean;
   onOpenTools: () => void;
   zoomMode: ZoomMode;
   effectiveScalePct: number;
@@ -74,7 +74,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
   onClearDaysOnly,
   onClearSignature,
   onClearAll,
-  onOpenSignature,
+  toolsOpen,
   onOpenTools,
   zoomMode,
   effectiveScalePct,
@@ -149,13 +149,13 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
     onSetActiveMenu(activeMenu === menu ? null : menu);
   };
 
-  const applyStandardTimes = (includeSaturday: boolean) => {
+  const applyStandardTimes = (longWeek: boolean) => {
     const days = sheet.days.map((row, idx) => {
-      const worked = idx < 5 || (includeSaturday && idx === 5);
+      const worked = longWeek || idx < 5;
       if (!worked) return row;
-      const start = idx === 5 ? '07:30' : '07:30';
-      const finish = idx === 5 ? '14:00' : '17:00';
-      const lodge = idx < 5 ? '40' : row.lodge;
+      const start = '07:30';
+      const finish = '17:00';
+      const lodge = longWeek ? (idx < 6 ? '40' : row.lodge) : idx < 5 ? '40' : row.lodge;
       return {
         ...row,
         start,
@@ -166,7 +166,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
     });
     onUpdateSheet(
       { ...sheet, days },
-      includeSaturday ? 'Filled Mon–Sat hours.' : 'Filled Mon–Fri hours & £40 lodge.'
+      longWeek ? 'Filled Long week Mon–Sun hours & £40 lodge.' : 'Filled Standard week Mon–Fri hours & £40 lodge.'
     );
     onSetActiveMenu(null);
   };
@@ -294,31 +294,20 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => applyStandardTimes(false)}
-                  className="min-h-[42px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold cursor-pointer"
+                  className="min-h-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold cursor-pointer"
                 >
-                  Fill Mon–Fri
+                  Standard week Mon–Fri
                 </button>
                 <button
                   type="button"
                   onClick={() => applyStandardTimes(true)}
-                  className="min-h-[42px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold cursor-pointer"
+                  className="min-h-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold cursor-pointer"
                 >
-                  Fill Mon–Sat
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSetActiveMenu(null);
-                    onOpenSignature();
-                  }}
-                  className="min-h-[42px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <PenTool className="w-3.5 h-3.5" />
-                  {sheet.signature ? 'Re-sign' : 'Sign'}
+                  Long week Mon–Sun
                 </button>
               </div>
             </div>
@@ -727,7 +716,11 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
               onSetActiveMenu(null);
               onOpenTools();
             })}
-            className="touch-none h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer transition-colors"
+            className={`touch-none h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+              toolsOpen
+                ? 'text-[#162d4b] dark:text-amber-400 bg-slate-100/80 dark:bg-slate-800/80'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
           >
             <Wrench className="w-[19px] h-[19px]" />
             <span className="text-[10px] font-bold tracking-tight leading-none whitespace-nowrap">

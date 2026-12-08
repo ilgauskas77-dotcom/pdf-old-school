@@ -1483,7 +1483,10 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       <PaperBottomBar
         sheet={sheet}
         activeMenu={activeMenu}
-        onSetActiveMenu={setActiveMenu}
+        onSetActiveMenu={(menu) => {
+          if (menu !== null) setToolsOpen(false);
+          setActiveMenu(menu);
+        }}
         undoCount={undoCount}
         redoCount={redoCount}
         onUndo={handleUndo}
@@ -1492,8 +1495,8 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         onClearDaysOnly={handleClearDaysOnly}
         onClearSignature={handleClearSignature}
         onClearAll={handleClearAll}
-        onOpenSignature={() => setSignatureOpen(true)}
-        onOpenTools={() => setToolsOpen(true)}
+        toolsOpen={toolsOpen}
+        onOpenTools={() => setToolsOpen((v) => !v)}
         zoomMode={zoomMode}
         effectiveScalePct={effectiveScalePct}
         isFullScreen={isFullScreen}
@@ -1514,19 +1517,8 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       <PaperToolsSheet
         open={toolsOpen}
         sheet={sheet}
-        hasExternalPull={Boolean(onPullExternalSheet)}
         onClose={() => setToolsOpen(false)}
         onUpdateSheet={commitSheetWithHistory}
-        onOpenSignature={() => setSignatureOpen(true)}
-        onPullExternal={() => {
-          const pulled = onPullExternalSheet?.();
-          if (pulled) {
-            commitSheetWithHistory(pulled, 'Imported entries from Smart mode.');
-          }
-        }}
-        onDownloadZip={onDownloadZip}
-        onExit={onExit}
-        onLockAndExit={onLockAndExit}
         onToast={showToast}
       />
 
