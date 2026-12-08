@@ -97,7 +97,7 @@ export const PaperAppLockModal: React.FC<PaperAppLockModalProps> = ({
             </div>
             <div>
               <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-50 leading-tight">
-                Paper Timesheet
+                Grandad Timesh*t
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Enter passcode to open

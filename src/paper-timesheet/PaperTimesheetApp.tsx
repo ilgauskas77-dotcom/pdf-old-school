@@ -793,7 +793,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         <header className="h-10 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-              Paper Timesheet
+              Grandad Timesh*t
             </span>
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums truncate">
               {sheet.totalHours.trim() || totals.autoHours || '0'}h ·{' '}
