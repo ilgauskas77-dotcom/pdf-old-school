@@ -339,7 +339,7 @@ export function computePaperAppTotals(sheet: PaperSheetData): {
   });
 
   return {
-    autoLodge: hasLodge ? `£${lodgeSum.toFixed(2)}` : '',
+    autoLodge: hasLodge ? `£${Math.round(lodgeSum)}` : '',
     autoHours: hasHours ? String(Number(hoursSum.toFixed(2))) : '',
     lodgeTotal: lodgeSum,
     hoursTotal: hoursSum,

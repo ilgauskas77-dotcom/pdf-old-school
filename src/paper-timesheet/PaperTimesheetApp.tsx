@@ -797,7 +797,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
             </span>
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums truncate">
               {sheet.totalHours.trim() || totals.autoHours || '0'}h ·{' '}
-              {sheet.totalLodge.trim() || totals.autoLodge || '£0.00'}
+              {sheet.totalLodge.trim() || totals.autoLodge || '£0'}
             </span>
           </div>
 
