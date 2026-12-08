@@ -553,19 +553,19 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                 }}
                 className={`w-full min-h-[46px] px-4 rounded-xl border text-xs sm:text-sm font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                   missingCount === 0
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
-                    : 'border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100'
+                    ? 'border-emerald-500 bg-emerald-600 hover:bg-emerald-500 text-white'
+                    : 'border-amber-400 bg-amber-500 hover:bg-amber-400 text-slate-950'
                 }`}
               >
                 <span className="flex items-center gap-2">
                   {missingCount === 0 ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
                   ) : (
-                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <AlertTriangle className="w-4 h-4 text-slate-950 shrink-0" />
                   )}
                   {missingCount === 0 ? 'Check — All done' : `Check (${missingCount} missing)`}
                 </span>
-                <span className="text-[11px] font-semibold opacity-80">
+                <span className="text-[11px] font-semibold opacity-90">
                   {missingCount === 0 ? 'Ready' : 'View & highlight'}
                 </span>
               </button>
@@ -685,9 +685,13 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
           >
             <span
               className={`h-11 px-4 rounded-2xl flex flex-col items-center justify-center gap-0.5 shadow-sm transition-colors ${
-                activeMenu === 'pdf'
-                  ? 'bg-sky-600 text-white'
-                  : 'bg-[#162d4b] text-white dark:bg-amber-500 dark:text-slate-950'
+                missingCount === 0
+                  ? `bg-emerald-600 hover:bg-emerald-500 text-white ${
+                      activeMenu === 'pdf' ? 'ring-2 ring-emerald-300 dark:ring-emerald-400' : ''
+                    }`
+                  : `bg-amber-500 hover:bg-amber-400 text-slate-950 ${
+                      activeMenu === 'pdf' ? 'ring-2 ring-amber-300 dark:ring-amber-200' : ''
+                    }`
               }`}
             >
               <span className="text-[11px] font-extrabold tracking-tight leading-none whitespace-nowrap">

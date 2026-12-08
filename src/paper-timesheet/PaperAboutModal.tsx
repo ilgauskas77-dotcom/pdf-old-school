@@ -89,7 +89,7 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
               </li>
               <li>
                 <strong>Check / Send:</strong> Highlight missing boxes, preview, save, print or send
-                A4 PDF.
+                A4 PDF (Yellow = missing fields, Green = ready).
               </li>
               <li>
                 <strong>Tools:</strong> <strong>Pay</strong> (hourly rate & net total),{' '}
