@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Calendar, ListTodo, Loader2, Lock, LogOut, MapPin, X } from 'lucide-react';
+import { AlertTriangle, Calendar, Loader2, Lock, LogOut, X } from 'lucide-react';
 import { PaperBottomBar, type BottomMenuId, type ZoomMode } from './PaperBottomBar';
 import { PaperCheckModal } from './PaperCheckModal';
 import { PaperPdfPreviewModal } from './PaperPdfPreviewModal';
@@ -14,7 +14,7 @@ import {
 } from './pdfExport';
 import {
   PAPER_DAYS,
-  PAPER_SHORT_DAYS,
+  applyPaperThemeMode,
   blankPaperAppSheet,
   blankPaperRow,
   calculatePaperDayHours,
@@ -24,18 +24,18 @@ import {
   formatTimeOnBlur,
   getPaperMissingItems,
   loadPaperAppSheet,
-  loadPaperPhrases,
-  loadPaperSites,
+  loadPaperThemeMode,
   sanitizeDecimal,
   sanitizeTimeTyping,
   savePaperAppSheet,
+  savePaperThemeMode,
   timeToMinutes,
 } from './storage';
 import type {
   PaperDayRow,
   PaperMissingItem,
-  PaperSavedSite,
   PaperSheetData,
+  PaperThemeMode,
   PaperTimesheetAppProps,
 } from './types';
 
@@ -234,17 +234,6 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   const longPressTimerRef = useRef<number | null>(null);
   const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
 
-  type SuggestionField = 'location' | 'amWork' | 'pmWork';
-  const [activeSuggestion, setActiveSuggestion] = useState<{
-    dayIndex: number;
-    field: SuggestionField;
-  } | null>(null);
-  const [savedPhrases, setSavedPhrases] = useState<string[]>(() => loadPaperPhrases());
-  const [savedSites, setSavedSites] = useState<PaperSavedSite[]>(() => loadPaperSites());
-  const [keyboardBottomPx, setKeyboardBottomPx] = useState(0);
-  const suggestionBlurTimerRef = useRef<number | null>(null);
-  const suggestionBarInteractingRef = useRef(false);
-
   const rootRef = useRef<HTMLDivElement | null>(null);
   const deskRef = useRef<HTMLDivElement | null>(null);
   const wcDateInputRef = useRef<HTMLInputElement | null>(null);
@@ -254,6 +243,18 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 3400);
   }, []);
+
+  const [themeMode, setThemeMode] = useState<PaperThemeMode>(() => loadPaperThemeMode());
+
+  useEffect(() => {
+    applyPaperThemeMode(themeMode);
+    savePaperThemeMode(themeMode);
+    if (themeMode !== 'auto') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => applyPaperThemeMode('auto');
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [themeMode]);
 
   // Load blank SPV PDF background image once
   useEffect(() => {
@@ -358,104 +359,12 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     [pushHistorySnapshot]
   );
 
-  useEffect(() => {
-    if (!activeSuggestion) {
-      setKeyboardBottomPx(0);
-      return;
-    }
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const updateOffset = () => {
-      const inset = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
-      setKeyboardBottomPx(inset > 80 ? inset : 0);
-    };
-    updateOffset();
-    vv.addEventListener('resize', updateOffset);
-    vv.addEventListener('scroll', updateOffset);
-    return () => {
-      vv.removeEventListener('resize', updateOffset);
-      vv.removeEventListener('scroll', updateOffset);
-    };
-  }, [activeSuggestion]);
-
   const handleFieldFocus = () => {
     typingUndoCapturedRef.current = false;
   };
 
   const handleFieldBlur = () => {
     typingUndoCapturedRef.current = false;
-  };
-
-  const handleSuggestionFocus = (dayIndex: number, field: SuggestionField) => {
-    handleFieldFocus();
-    if (suggestionBlurTimerRef.current !== null) {
-      window.clearTimeout(suggestionBlurTimerRef.current);
-      suggestionBlurTimerRef.current = null;
-    }
-    suggestionBarInteractingRef.current = false;
-    setSavedPhrases(loadPaperPhrases());
-    setSavedSites(loadPaperSites());
-    setActiveSuggestion({ dayIndex, field });
-  };
-
-  const handleSuggestionBlur = () => {
-    handleFieldBlur();
-    if (suggestionBlurTimerRef.current !== null) {
-      window.clearTimeout(suggestionBlurTimerRef.current);
-    }
-    suggestionBlurTimerRef.current = window.setTimeout(() => {
-      suggestionBlurTimerRef.current = null;
-      if (suggestionBarInteractingRef.current) {
-        suggestionBarInteractingRef.current = false;
-        return;
-      }
-      setActiveSuggestion(null);
-    }, 150);
-  };
-
-  const applySuggestedPhrase = (phrase: string) => {
-    if (!activeSuggestion || activeSuggestion.field === 'location') return;
-    const { dayIndex, field } = activeSuggestion;
-    const raw = sheetRef.current.days[dayIndex]?.[field] ?? '';
-    const trimmed = raw.trim();
-    let nextValue: string;
-
-    if (!trimmed) {
-      nextValue = phrase.slice(0, 350);
-    } else if (raw.includes(';')) {
-      const parts = raw.split(';');
-      const prefix = parts
-        .slice(0, -1)
-        .map((p) => p.trim())
-        .filter(Boolean);
-      nextValue = [...prefix, phrase].join('; ').slice(0, 350);
-    } else if (savedPhrases.some((p) => p.toLowerCase() === trimmed.toLowerCase())) {
-      nextValue = `${trimmed}; ${phrase}`.slice(0, 350);
-    } else {
-      nextValue = phrase.slice(0, 350);
-    }
-
-    const days = sheetRef.current.days.map((row, idx) =>
-      idx === dayIndex ? { ...row, [field]: nextValue } : row
-    );
-    commitSheetWithHistory(
-      { ...sheetRef.current, days },
-      `Added to ${PAPER_SHORT_DAYS[dayIndex]} ${field === 'amWork' ? 'AM' : 'PM'}.`
-    );
-  };
-
-  const applySuggestedSite = (site: PaperSavedSite) => {
-    if (!activeSuggestion || activeSuggestion.field !== 'location') return;
-    const { dayIndex } = activeSuggestion;
-    const formatted = [site.job, site.site, site.town].filter(Boolean).join('\n').slice(0, 180);
-    const days = sheetRef.current.days.map((row, idx) =>
-      idx === dayIndex ? { ...row, location: formatted } : row
-    );
-    commitSheetWithHistory(
-      { ...sheetRef.current, days },
-      `Site added to ${PAPER_SHORT_DAYS[dayIndex]}.`
-    );
-    setActiveSuggestion(null);
   };
 
   const handleUndo = useCallback(() => {
@@ -819,44 +728,6 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   const totals = useMemo(() => computePaperAppTotals(sheet), [sheet]);
   const missingItems = useMemo(() => getPaperMissingItems(sheet), [sheet]);
   const missingKeys = useMemo(() => new Set(missingItems.map((m) => m.key)), [missingItems]);
-
-  const suggestedPhrases = useMemo(() => {
-    if (!activeSuggestion || activeSuggestion.field === 'location') return [];
-    const raw = sheet.days[activeSuggestion.dayIndex]?.[activeSuggestion.field] ?? '';
-    const trimmed = raw.trim();
-    if (!trimmed) return savedPhrases;
-    if (!raw.includes(';') && savedPhrases.some((p) => p.toLowerCase() === trimmed.toLowerCase())) {
-      return savedPhrases.filter((p) => p.toLowerCase() !== trimmed.toLowerCase());
-    }
-    const parts = raw.split(';');
-    const query = parts[parts.length - 1].trim().toLowerCase();
-    if (!query) return savedPhrases;
-    return savedPhrases.filter((p) => p.toLowerCase().includes(query));
-  }, [activeSuggestion, sheet.days, savedPhrases]);
-
-  const suggestedSites = useMemo(() => {
-    if (!activeSuggestion || activeSuggestion.field !== 'location') return [];
-    const raw = sheet.days[activeSuggestion.dayIndex]?.location ?? '';
-    const query = raw.trim().toLowerCase();
-    if (!query) return savedSites;
-    const isExactSite = savedSites.some(
-      (s) => [s.job, s.site, s.town].filter(Boolean).join('\n').toLowerCase() === query
-    );
-    if (isExactSite) return savedSites;
-    return savedSites.filter((s) =>
-      [s.job, s.site, s.town].filter(Boolean).join(' ').toLowerCase().includes(query)
-    );
-  }, [activeSuggestion, sheet.days, savedSites]);
-
-  const showSuggestionsBar = Boolean(
-    activeSuggestion &&
-      !activeMenu &&
-      !toolsOpen &&
-      !signatureOpen &&
-      !checkOpen &&
-      !previewOpen &&
-      !dragFill
-  );
 
   const handleJumpToMissing = useCallback((item: PaperMissingItem) => {
     setShowMissingHighlights(true);
@@ -1438,8 +1309,8 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       ariaLabel={`${dayName} job number and site`}
                       maxLength={180}
                       value={row.location}
-                      onFocusEdit={() => handleSuggestionFocus(i, 'location')}
-                      onBlurEdit={handleSuggestionBlur}
+                      onFocusEdit={handleFieldFocus}
+                      onBlurEdit={handleFieldBlur}
                       onChange={(val) => updateDayField(i, 'location', val)}
                       boxStyle={{
                         left: pctX(COLS[5] + 0.5),
@@ -1475,8 +1346,8 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       ariaLabel={`${dayName} morning work`}
                       maxLength={350}
                       value={row.amWork}
-                      onFocusEdit={() => handleSuggestionFocus(i, 'amWork')}
-                      onBlurEdit={handleSuggestionBlur}
+                      onFocusEdit={handleFieldFocus}
+                      onBlurEdit={handleFieldBlur}
                       onChange={(val) => updateDayField(i, 'amWork', val)}
                       boxStyle={{
                         left: pctX(COLS[6]),
@@ -1512,8 +1383,8 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       ariaLabel={`${dayName} afternoon work`}
                       maxLength={350}
                       value={row.pmWork}
-                      onFocusEdit={() => handleSuggestionFocus(i, 'pmWork')}
-                      onBlurEdit={handleSuggestionBlur}
+                      onFocusEdit={handleFieldFocus}
+                      onBlurEdit={handleFieldBlur}
                       onChange={(val) => updateDayField(i, 'pmWork', val)}
                       boxStyle={{
                         left: pctX(COLS[7]),
@@ -1624,96 +1495,12 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         </div>
       )}
 
-      {/* Quick-Pick Suggestions Bar when editing Work (AM/PM) or Job No & Site */}
-      {showSuggestionsBar && activeSuggestion && (
-        <div
-          role="region"
-          aria-label="Quick suggestions"
-          onPointerDown={() => {
-            suggestionBarInteractingRef.current = true;
-          }}
-          style={keyboardBottomPx > 0 ? { bottom: `${keyboardBottomPx + 8}px` } : undefined}
-          className={`fixed left-2 right-2 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-xl z-[55] ${
-            keyboardBottomPx > 0 ? '' : 'bottom-[calc(4.35rem+env(safe-area-inset-bottom,0px))]'
-          } rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-2xl px-2.5 py-2 space-y-1.5`}
-        >
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-              {activeSuggestion.field === 'location' ? (
-                <MapPin className="w-3.5 h-3.5 text-[#162d4b] dark:text-amber-400" />
-              ) : (
-                <ListTodo className="w-3.5 h-3.5 text-[#162d4b] dark:text-amber-400" />
-              )}
-              <span>
-                {PAPER_SHORT_DAYS[activeSuggestion.dayIndex]}{' '}
-                {activeSuggestion.field === 'location'
-                  ? 'Site'
-                  : activeSuggestion.field === 'amWork'
-                    ? 'AM'
-                    : 'PM'}{' '}
-                suggestions
-              </span>
-            </span>
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setActiveSuggestion(null)}
-              aria-label="Hide suggestions"
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            {activeSuggestion.field === 'location' ? (
-              suggestedSites.length > 0 ? (
-                suggestedSites.map((site) => (
-                  <button
-                    key={site.id}
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => applySuggestedSite(site)}
-                    className="shrink-0 max-w-[240px] min-h-[34px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-[#162d4b] hover:text-white hover:border-[#162d4b] dark:hover:bg-amber-500 dark:hover:text-slate-950 text-xs font-semibold text-slate-800 dark:text-slate-100 truncate cursor-pointer transition-colors"
-                  >
-                    {[site.job, site.site, site.town].filter(Boolean).join(' · ') || 'Saved site'}
-                  </button>
-                ))
-              ) : (
-                <span className="px-1 py-1 text-xs text-slate-400">
-                  No matching saved sites
-                </span>
-              )
-            ) : suggestedPhrases.length > 0 ? (
-              suggestedPhrases.map((phrase, idx) => (
-                <button
-                  key={`${idx}-${phrase}`}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => applySuggestedPhrase(phrase)}
-                  className="shrink-0 max-w-[260px] min-h-[34px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-[#162d4b] hover:text-white hover:border-[#162d4b] dark:hover:bg-amber-500 dark:hover:text-slate-950 text-xs font-medium text-slate-800 dark:text-slate-100 truncate cursor-pointer transition-colors"
-                >
-                  {phrase}
-                </button>
-              ))
-            ) : (
-              <span className="px-1 py-1 text-xs text-slate-400">
-                No matching work phrases
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-
       {/* 5-Button One-Handed Ergonomic Bottom Bar */}
       <PaperBottomBar
         sheet={sheet}
         activeMenu={activeMenu}
         onSetActiveMenu={(menu) => {
-          if (menu !== null) {
-            setToolsOpen(false);
-            setActiveSuggestion(null);
-          }
+          if (menu !== null) setToolsOpen(false);
           setActiveMenu(menu);
         }}
         undoCount={undoCount}
@@ -1725,10 +1512,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         onClearSignature={handleClearSignature}
         onClearAll={handleClearAll}
         toolsOpen={toolsOpen}
-        onOpenTools={() => {
-          setActiveSuggestion(null);
-          setToolsOpen((v) => !v);
-        }}
+        onOpenTools={() => setToolsOpen((v) => !v)}
         zoomMode={zoomMode}
         effectiveScalePct={effectiveScalePct}
         isFullScreen={isFullScreen}
@@ -1749,6 +1533,17 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       <PaperToolsSheet
         open={toolsOpen}
         sheet={sheet}
+        themeMode={themeMode}
+        onChangeThemeMode={(mode) => {
+          setThemeMode(mode);
+          showToast(
+            mode === 'auto'
+              ? 'Theme: Auto (system).'
+              : mode === 'dark'
+                ? 'Theme: Dark.'
+                : 'Theme: Light.'
+          );
+        }}
         onClose={() => setToolsOpen(false)}
         onUpdateSheet={commitSheetWithHistory}
         onToast={showToast}

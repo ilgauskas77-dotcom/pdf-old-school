@@ -1,8 +1,9 @@
 import type {
   PaperDayRow,
   PaperMissingItem,
-  PaperSavedSite,
+  PaperSavedWeek,
   PaperSheetData,
+  PaperThemeMode,
   PenInkColor,
 } from './types';
 
@@ -19,37 +20,9 @@ export const PAPER_DAYS = [
 export const PAPER_SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
 const PAPER_SHEET_KEY = 'spv-paper-app-sheet-v1';
-const PAPER_PHRASES_KEY = 'spv-paper-app-phrases-v1';
-const PAPER_SITES_KEY = 'spv-paper-app-sites-v1';
+const PAPER_HISTORY_KEY = 'spv-paper-app-history-v1';
+const PAPER_THEME_KEY = 'spv-paper-app-theme-v1';
 const PAPER_RATE_KEY = 'spv-paper-app-rate-v1';
-
-export const DEFAULT_WORK_PHRASES: string[] = [
-  'Fitted timber stud partition frames',
-  'Fixed plasterboard & tape joints',
-  'Installed internal doors, frames & ironmongery',
-  'Installed fire doors, intumescent strips & closers',
-  'Fitted skirting boards, architraves & window boards',
-  'First fix timber framing, battens & noggins',
-  'Second fix joinery, trims & beadings',
-  'Installed suspended ceiling grid & tiles',
-  'Fitted display shelving & shopfront trims',
-  'Installed shopfront fascia, framing & glazing beads',
-  'Fitted bespoke retail counters & cash desks',
-  'Installed wall panelling, timber slats & cladding',
-  'Fitted MDF boxing, bulkheads & pelmets',
-  'Installed kitchen, tea-point units & worktops',
-  'Fitted slatted timber screens & feature walls',
-  'Fitted laminate / timber flooring & thresholds',
-  'Fitted protective corner guards, bollards & kickplates',
-  'Fitted back-of-house racking, benches & pegboards',
-  'Strip-out, demolition & making good existing walls',
-  'Snagging, finishing & site tidy',
-];
-
-export const DEFAULT_SAVED_SITES: PaperSavedSite[] = [
-  { id: 'site-1', job: '5668', site: 'Cognita', town: 'London' },
-  { id: 'site-2', job: '5670', site: 'New York', town: 'Manchester' },
-];
 
 export function blankPaperRow(): PaperDayRow {
   return {
@@ -149,48 +122,115 @@ export function savePaperAppSheet(sheet: PaperSheetData): boolean {
   }
 }
 
-export function loadPaperPhrases(): string[] {
+export function loadPaperWeeksHistory(): PaperSavedWeek[] {
   try {
-    const raw = localStorage.getItem(PAPER_PHRASES_KEY);
-    if (!raw) return [...DEFAULT_WORK_PHRASES];
+    const raw = localStorage.getItem(PAPER_HISTORY_KEY);
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [...DEFAULT_WORK_PHRASES];
-    return parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 60);
-  } catch {
-    return [...DEFAULT_WORK_PHRASES];
-  }
-}
-
-export function savePaperPhrases(phrases: string[]): void {
-  try {
-    localStorage.setItem(PAPER_PHRASES_KEY, JSON.stringify(phrases.slice(0, 60)));
-  } catch {
-    // ignore storage errors
-  }
-}
-
-export function loadPaperSites(): PaperSavedSite[] {
-  try {
-    const raw = localStorage.getItem(PAPER_SITES_KEY);
-    if (!raw) return [...DEFAULT_SAVED_SITES];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [...DEFAULT_SAVED_SITES];
+    if (!Array.isArray(parsed)) return [];
     return parsed
       .filter(
-        (x): x is PaperSavedSite =>
-          Boolean(x && typeof x === 'object' && typeof (x as PaperSavedSite).id === 'string')
+        (x): x is PaperSavedWeek =>
+          Boolean(
+            x &&
+              typeof x === 'object' &&
+              typeof (x as PaperSavedWeek).id === 'string' &&
+              (x as PaperSavedWeek).sheet &&
+              typeof (x as PaperSavedWeek).sheet === 'object'
+          )
       )
-      .slice(0, 40);
+      .map((item) => ({
+        id: item.id,
+        savedAt: typeof item.savedAt === 'string' ? item.savedAt : new Date().toISOString(),
+        weekCommencing: typeof item.weekCommencing === 'string' ? item.weekCommencing : '',
+        employee: typeof item.employee === 'string' ? item.employee : '',
+        totalHours: typeof item.totalHours === 'string' ? item.totalHours : '0',
+        totalLodge: typeof item.totalLodge === 'string' ? item.totalLodge : '£0',
+        sheet: normalisePaperAppSheet(item.sheet),
+      }))
+      .slice(0, 30);
   } catch {
-    return [...DEFAULT_SAVED_SITES];
+    return [];
   }
 }
 
-export function savePaperSites(sites: PaperSavedSite[]): void {
+export function savePaperWeeksHistory(items: PaperSavedWeek[]): void {
   try {
-    localStorage.setItem(PAPER_SITES_KEY, JSON.stringify(sites.slice(0, 40)));
+    localStorage.setItem(PAPER_HISTORY_KEY, JSON.stringify(items.slice(0, 30)));
   } catch {
     // ignore storage errors
+  }
+}
+
+export function createPaperWeekSnapshot(sheet: PaperSheetData): PaperSavedWeek {
+  const totals = computePaperAppTotals(sheet);
+  return {
+    id: `week-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    savedAt: new Date().toISOString(),
+    weekCommencing: sheet.weekCommencing.trim(),
+    employee: sheet.employee.trim(),
+    totalHours: sheet.totalHours.trim() || totals.autoHours || '0',
+    totalLodge: sheet.totalLodge.trim() || totals.autoLodge || '£0',
+    sheet: clonePaperSheet(sheet),
+  };
+}
+
+export function advanceWeekCommencing(current: string): string {
+  const trimmed = current.trim();
+  if (trimmed) {
+    let parsed: Date | null = null;
+    const slashMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
+    if (slashMatch) {
+      const [, d, m, y] = slashMatch;
+      parsed = new Date(Number(y), Number(m) - 1, Number(d), 12, 0, 0);
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      parsed = new Date(`${trimmed}T12:00:00`);
+    } else {
+      const dt = new Date(trimmed);
+      if (!Number.isNaN(dt.getTime())) {
+        parsed = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), 12, 0, 0);
+      }
+    }
+    if (parsed && !Number.isNaN(parsed.getTime())) {
+      parsed.setDate(parsed.getDate() + 7);
+      return parsed.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+    }
+  }
+  return formatLongDate(getMondayIso(1));
+}
+
+export function loadPaperThemeMode(): PaperThemeMode {
+  try {
+    const raw = localStorage.getItem(PAPER_THEME_KEY);
+    if (raw === 'light' || raw === 'dark' || raw === 'auto') return raw;
+    return 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+export function savePaperThemeMode(mode: PaperThemeMode): void {
+  try {
+    localStorage.setItem(PAPER_THEME_KEY, mode);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function applyPaperThemeMode(mode: PaperThemeMode): void {
+  try {
+    const isDark =
+      mode === 'dark' ||
+      (mode !== 'light' &&
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.classList.toggle('dark', isDark);
+  } catch {
+    // ignore DOM errors
   }
 }
 

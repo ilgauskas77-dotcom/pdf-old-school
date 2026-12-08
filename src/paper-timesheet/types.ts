@@ -1,5 +1,7 @@
 export type PenInkColor = 'blue' | 'black';
 
+export type PaperThemeMode = 'light' | 'auto' | 'dark';
+
 export interface PaperDayRow {
   start: string;
   finish: string;
@@ -21,11 +23,14 @@ export interface PaperSheetData {
   days: PaperDayRow[];
 }
 
-export interface PaperSavedSite {
+export interface PaperSavedWeek {
   id: string;
-  job: string;
-  site: string;
-  town: string;
+  savedAt: string;
+  weekCommencing: string;
+  employee: string;
+  totalHours: string;
+  totalLodge: string;
+  sheet: PaperSheetData;
 }
 
 export interface PaperPdfLayout {

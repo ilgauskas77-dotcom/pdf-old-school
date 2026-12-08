@@ -206,17 +206,17 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
         />
       )}
 
-      {/* Upward Thumb Card right above the 5-button bar */}
+      {/* Upward Thumb Card right above the 5-button bar (compact uniform height across all 5 panels) */}
       {activeMenu && (
         <div
           role="dialog"
           aria-label="Quick controls"
-          className="fixed left-2 right-2 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-50 bottom-[calc(4.35rem+env(safe-area-inset-bottom,0px))] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden"
+          className="fixed left-2 right-2 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-50 bottom-[calc(4.35rem+env(safe-area-inset-bottom,0px))] h-[238px] max-h-[calc(100dvh-5.5rem-env(safe-area-inset-bottom,0px))] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
         >
           {/* Card 1: Week & Quick Fill */}
           {activeMenu === 'week' && (
-            <div className="p-3.5 space-y-3">
-              <div className="flex items-center justify-between">
+            <div className="flex-1 overflow-y-auto p-3.5 flex flex-col justify-between gap-2.5">
+              <div className="flex items-center justify-between shrink-0">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                     Week & Sheet Details
@@ -239,21 +239,21 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                 <button
                   type="button"
                   onClick={() => setMondayPreset(-1)}
-                  className="min-h-[40px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                  className="min-h-[42px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
                 >
                   Last Mon
                 </button>
                 <button
                   type="button"
                   onClick={() => setMondayPreset(0)}
-                  className="min-h-[40px] px-2 rounded-xl bg-[#162d4b] text-white text-xs font-bold hover:bg-[#1e3d66] cursor-pointer"
+                  className="min-h-[42px] px-2 rounded-xl bg-[#162d4b] text-white text-xs font-bold hover:bg-[#1e3d66] cursor-pointer"
                 >
                   This Mon
                 </button>
                 <button
                   type="button"
                   onClick={() => setMondayPreset(1)}
-                  className="min-h-[40px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                  className="min-h-[42px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
                 >
                   Next Mon
                 </button>
@@ -265,7 +265,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                     if (typeof el.showPicker === 'function') el.showPicker();
                     else el.click();
                   }}
-                  className="min-h-[40px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold flex items-center justify-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                  className="min-h-[42px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold flex items-center justify-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
                 >
                   <Calendar className="w-3.5 h-3.5" />
                   Pick
@@ -280,7 +280,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                   onChange={(e) => onUpdateSheet({ ...sheet, employee: e.target.value })}
                   placeholder="Employee name"
                   aria-label="Employee name"
-                  className="min-h-[42px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-medium"
+                  className="min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-medium"
                 />
                 <input
                   type="text"
@@ -289,7 +289,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                   onChange={(e) => onUpdateSheet({ ...sheet, foreman: e.target.value })}
                   placeholder="Foreman name"
                   aria-label="Foreman name"
-                  className="min-h-[42px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-medium"
+                  className="min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-medium"
                 />
               </div>
 
@@ -297,14 +297,14 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                 <button
                   type="button"
                   onClick={() => applyStandardTimes(false)}
-                  className="min-h-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold cursor-pointer"
+                  className="min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold cursor-pointer"
                 >
                   Standard week Mon–Fri
                 </button>
                 <button
                   type="button"
                   onClick={() => applyStandardTimes(true)}
-                  className="min-h-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold cursor-pointer"
+                  className="min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold cursor-pointer"
                 >
                   Long week Mon–Sun
                 </button>
@@ -314,8 +314,8 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
 
           {/* Card 2: Undo & Clear */}
           {activeMenu === 'clear' && (
-            <div className="p-3.5 space-y-3">
-              <div className="flex items-center justify-between">
+            <div className="flex-1 overflow-y-auto p-3.5 flex flex-col justify-between gap-2.5">
+              <div className="flex items-center justify-between shrink-0">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                     Undo & Clear
@@ -382,7 +382,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
               </div>
 
               {confirmClearAll ? (
-                <div className="grid grid-cols-2 gap-2 pt-1">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setConfirmClearAll(false)}
@@ -418,8 +418,8 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
 
           {/* Card 3: Zoom, Fit 100% & Full Screen */}
           {activeMenu === 'view' && (
-            <div className="p-3.5 space-y-3">
-              <div className="flex items-center justify-between">
+            <div className="flex-1 overflow-y-auto p-3.5 flex flex-col justify-between gap-2.5">
+              <div className="flex items-center justify-between shrink-0">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                     Zoom & Screen
@@ -525,8 +525,8 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
 
           {/* Card 4: Share / Send / Save / Print PDF */}
           {activeMenu === 'pdf' && (
-            <div className="p-3.5 space-y-3">
-              <div className="flex items-center justify-between">
+            <div className="flex-1 overflow-y-auto p-3.5 flex flex-col justify-between gap-2.5">
+              <div className="flex items-center justify-between shrink-0">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                     Check & Send PDF
