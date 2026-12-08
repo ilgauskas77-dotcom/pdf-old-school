@@ -56,6 +56,13 @@ function canDragCopyTo(sourceField: keyof PaperDayRow, targetField: keyof PaperD
   return sourceField === targetField;
 }
 
+function normalizeCellValue(field: keyof PaperDayRow, raw: string): string {
+  if (field === 'start' || field === 'finish') {
+    return formatTimeOnBlur(raw) || raw;
+  }
+  return raw;
+}
+
 function resetDocZoom(): void {
   const viewportMeta = document.querySelector('meta[name="viewport"]');
   if (viewportMeta) {
@@ -158,7 +165,7 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
           aria-label={`Drag to copy ${ariaLabel}`}
           title="Drag across cells to copy"
           onPointerDown={onStartHandleDrag}
-          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-75 group-hover/cell:opacity-100 group-focus-within/cell:opacity-100 transition-opacity"
+          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
         >
           <span className="block w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[3px] bg-sky-600 border border-white shadow-xs" />
         </button>
@@ -433,16 +440,37 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   };
 
   const beginDragFill = (dayIndex: number, field: keyof PaperDayRow, value: string) => {
-    if (!value.trim()) return;
+    const rawValue = sheetRef.current.days[dayIndex]?.[field] ?? value;
+    if (!rawValue.trim()) return;
     cancelPendingLongPress();
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
+    }
+    const resolvedValue = normalizeCellValue(field, rawValue);
+    if (resolvedValue !== rawValue) {
+      const currentSheet = sheetRef.current;
+      const days = currentSheet.days.map((row, idx) => {
+        if (idx !== dayIndex) return row;
+        const nextRow = { ...row, [field]: resolvedValue };
+        if (
+          (field === 'start' || field === 'finish') &&
+          timeToMinutes(nextRow.start) !== null &&
+          timeToMinutes(nextRow.finish) !== null
+        ) {
+          nextRow.hours = calculatePaperDayHours(nextRow.start, nextRow.finish);
+        }
+        return nextRow;
+      });
+      const updated = { ...currentSheet, days };
+      sheetRef.current = updated;
+      setSheet(updated);
+      savePaperAppSheet(updated);
     }
     const sourceKey = `${dayIndex}:${field}`;
     const initial: DragFillState = {
       sourceKey,
       sourceField: field,
-      sourceValue: value,
+      sourceValue: resolvedValue,
       visitedKeys: [sourceKey],
     };
     dragFillRef.current = initial;
@@ -455,13 +483,14 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     value: string,
     e: React.PointerEvent<HTMLElement>
   ) => {
-    if (e.button !== 0 || !value.trim() || dragFillRef.current) return;
+    const rawValue = sheetRef.current.days[dayIndex]?.[field] ?? value;
+    if (e.button !== 0 || !rawValue.trim() || dragFillRef.current) return;
     cancelPendingLongPress();
     longPressOriginRef.current = { x: e.clientX, y: e.clientY };
     longPressTimerRef.current = window.setTimeout(() => {
       longPressTimerRef.current = null;
       longPressOriginRef.current = null;
-      beginDragFill(dayIndex, field, value);
+      beginDragFill(dayIndex, field, sheetRef.current.days[dayIndex]?.[field] ?? rawValue);
     }, 260);
   };
 
@@ -510,14 +539,32 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       const targets = active.visitedKeys.filter((k) => k !== active.sourceKey);
       if (!targets.length) return;
 
+      const copyValue = normalizeCellValue(active.sourceField, active.sourceValue);
+      const [sourceDayStr] = active.sourceKey.split(':');
+      const sourceDayIdx = Number(sourceDayStr);
+
       const currentSheet = sheetRef.current;
       const days = currentSheet.days.map((row) => ({ ...row }));
+      if (Number.isInteger(sourceDayIdx) && sourceDayIdx >= 0 && sourceDayIdx <= 6) {
+        days[sourceDayIdx][active.sourceField] = copyValue;
+        if (
+          (active.sourceField === 'start' || active.sourceField === 'finish') &&
+          timeToMinutes(days[sourceDayIdx].start) !== null &&
+          timeToMinutes(days[sourceDayIdx].finish) !== null
+        ) {
+          days[sourceDayIdx].hours = calculatePaperDayHours(
+            days[sourceDayIdx].start,
+            days[sourceDayIdx].finish
+          );
+        }
+      }
+
       for (const key of targets) {
         const [dayStr, fieldRaw] = key.split(':');
         const idx = Number(dayStr);
         const targetField = fieldRaw as keyof PaperDayRow;
         if (!Number.isInteger(idx) || idx < 0 || idx > 6) continue;
-        days[idx][targetField] = active.sourceValue;
+        days[idx][targetField] = copyValue;
         if (
           (targetField === 'start' || targetField === 'finish') &&
           timeToMinutes(days[idx].start) !== null &&
@@ -602,9 +649,20 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
 
   const handlePdfAction = async (action: 'send' | 'save' | 'print' | 'preview') => {
     if (pdfBusy) return;
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     setPdfBusy(true);
     try {
-      const { blob, filename } = await createPaperSheetPdf(sheetRef.current);
+      const normalizedDays = sheetRef.current.days.map((row) => {
+        const start = row.start ? formatTimeOnBlur(row.start) : '';
+        const finish = row.finish ? formatTimeOnBlur(row.finish) : '';
+        const bothValid = timeToMinutes(start) !== null && timeToMinutes(finish) !== null;
+        const hours = !row.hours && bothValid ? calculatePaperDayHours(start, finish) : row.hours;
+        return { ...row, start, finish, hours };
+      });
+      const exportSheet = { ...sheetRef.current, days: normalizedDays };
+      const { blob, filename } = await createPaperSheetPdf(exportSheet);
       setPreviewBlob(blob);
       setPreviewFilename(filename);
 
@@ -967,7 +1025,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                             e.preventDefault();
                             beginDragFill(i, 'start', row.start);
                           }}
-                          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-0 group-hover/cell:opacity-100 group-focus-within/cell:opacity-100 transition-opacity"
+                          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
                         >
                           <span className="block w-2 h-2 rounded-[2px] bg-sky-600 border border-white shadow-xs" />
                         </button>
@@ -1020,7 +1078,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                             e.preventDefault();
                             beginDragFill(i, 'finish', row.finish);
                           }}
-                          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-0 group-hover/cell:opacity-100 group-focus-within/cell:opacity-100 transition-opacity"
+                          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
                         >
                           <span className="block w-2 h-2 rounded-[2px] bg-sky-600 border border-white shadow-xs" />
                         </button>
@@ -1070,7 +1128,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                             e.preventDefault();
                             beginDragFill(i, 'lodge', row.lodge);
                           }}
-                          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-0 group-hover/cell:opacity-100 group-focus-within/cell:opacity-100 transition-opacity"
+                          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
                         >
                           <span className="block w-2 h-2 rounded-[2px] bg-sky-600 border border-white shadow-xs" />
                         </button>
@@ -1120,7 +1178,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                             e.preventDefault();
                             beginDragFill(i, 'hours', row.hours);
                           }}
-                          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-0 group-hover/cell:opacity-100 group-focus-within/cell:opacity-100 transition-opacity"
+                          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
                         >
                           <span className="block w-2 h-2 rounded-[2px] bg-sky-600 border border-white shadow-xs" />
                         </button>

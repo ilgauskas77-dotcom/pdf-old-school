@@ -1,11 +1,6 @@
 # SPV Paper Timesheet
 
-Standalone, passcode-protected SPV Paper Timesheet web app ready for **GitHub**, **Cloudflare Pages**, and **GitHub Pages**.
-
-## Passcode Lock
-- Default passcode: **`12369`**
-- You can re-lock anytime via the **Lock** button in the header or inside **Tools -> Sheet**.
-- To change the passcode later, edit `PAPER_APP_PASSCODE` in `src/paper-timesheet/PaperAppLockModal.tsx`.
+Standalone SPV Paper Timesheet web app ready for **GitHub**, **Cloudflare Pages**, and **GitHub Pages**.
 
 ## Deploy to Cloudflare Pages (via GitHub)
 1. Upload/push all files from this folder to a new GitHub repository.
