@@ -553,19 +553,19 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                 }}
                 className={`w-full min-h-[46px] px-4 rounded-xl border text-xs sm:text-sm font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                   missingCount === 0
-                    ? 'border-emerald-500 bg-emerald-600 hover:bg-emerald-500 text-white'
-                    : 'border-amber-400 bg-amber-500 hover:bg-amber-400 text-slate-950'
+                    ? 'border-emerald-200 bg-emerald-50/85 text-emerald-950 hover:bg-emerald-100/80 dark:border-emerald-800/60 dark:bg-emerald-950/35 dark:text-emerald-100 dark:hover:bg-emerald-950/50'
+                    : 'border-amber-200 bg-amber-50/85 text-amber-950 hover:bg-amber-100/80 dark:border-amber-800/60 dark:bg-amber-950/35 dark:text-amber-100 dark:hover:bg-amber-950/50'
                 }`}
               >
                 <span className="flex items-center gap-2">
                   {missingCount === 0 ? (
-                    <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   ) : (
-                    <AlertTriangle className="w-4 h-4 text-slate-950 shrink-0" />
+                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                   )}
                   {missingCount === 0 ? 'Check — All done' : `Check (${missingCount} missing)`}
                 </span>
-                <span className="text-[11px] font-semibold opacity-90">
+                <span className="text-[11px] font-semibold opacity-80">
                   {missingCount === 0 ? 'Ready' : 'View & highlight'}
                 </span>
               </button>
