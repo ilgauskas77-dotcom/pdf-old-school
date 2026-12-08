@@ -49,6 +49,16 @@ export interface RenderedPaperPdfPage {
   height: number;
 }
 
+export interface PaperMissingItem {
+  key: string;
+  label: string;
+  kind: 'basics' | 'day' | 'signature';
+  target?: 'employee' | 'week' | 'foreman';
+  day?: number;
+  field?: keyof PaperDayRow;
+  isEmptyRow?: boolean;
+}
+
 export interface PaperTimesheetAppProps {
   /** Render inside a host layout below a parent header (standalone full-viewport when false) */
   embedded?: boolean;

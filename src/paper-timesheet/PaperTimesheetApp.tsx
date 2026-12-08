@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, Loader2, Lock, LogOut } from 'lucide-react';
+import { AlertTriangle, Calendar, Loader2, Lock, LogOut, X } from 'lucide-react';
 import { PaperBottomBar, type BottomMenuId, type ZoomMode } from './PaperBottomBar';
+import { PaperCheckModal } from './PaperCheckModal';
 import { PaperPdfPreviewModal } from './PaperPdfPreviewModal';
 import { PaperSignatureDialog } from './PaperSignatureDialog';
 import { PaperToolsSheet } from './PaperToolsSheet';
@@ -20,13 +21,19 @@ import {
   computePaperAppTotals,
   formatLongDate,
   formatTimeOnBlur,
+  getPaperMissingItems,
   loadPaperAppSheet,
   sanitizeDecimal,
   sanitizeTimeTyping,
   savePaperAppSheet,
   timeToMinutes,
 } from './storage';
-import type { PaperDayRow, PaperSheetData, PaperTimesheetAppProps } from './types';
+import type {
+  PaperDayRow,
+  PaperMissingItem,
+  PaperSheetData,
+  PaperTimesheetAppProps,
+} from './types';
 
 // Exact A4 point coordinates matching /assets/SPV-Blank-Timesheet.pdf
 const PDF_W = 595.2756;
@@ -76,6 +83,7 @@ function resetDocZoom(): void {
 
 interface CenteredPaperTextareaProps {
   cellKey: string;
+  focusKey: string;
   ariaLabel: string;
   maxLength: number;
   value: string;
@@ -86,6 +94,7 @@ interface CenteredPaperTextareaProps {
   textStyle: React.CSSProperties;
   boxClassName: string;
   textClassName: string;
+  isMissing?: boolean;
   isDragSource: boolean;
   isDragTarget: boolean;
   dragPreviewText: string | null;
@@ -95,6 +104,7 @@ interface CenteredPaperTextareaProps {
 
 const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
   cellKey,
+  focusKey,
   ariaLabel,
   maxLength,
   value,
@@ -105,6 +115,7 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
   textStyle,
   boxClassName,
   textClassName,
+  isMissing = false,
   isDragSource,
   isDragTarget,
   dragPreviewText,
@@ -133,7 +144,9 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
           ? 'ring-2 ring-inset ring-sky-600 bg-sky-500/15'
           : isDragTarget
             ? 'ring-2 ring-inset ring-sky-500 bg-sky-500/20'
-            : ''
+            : isMissing
+              ? 'ring-2 ring-inset ring-rose-500/80 bg-rose-500/[0.11]'
+              : ''
       }`}
     >
       {showPreview ? (
@@ -146,6 +159,7 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
       ) : (
         <textarea
           ref={ref}
+          data-paper-focus={focusKey}
           rows={1}
           aria-label={ariaLabel}
           maxLength={maxLength}
@@ -200,6 +214,8 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   const [activeMenu, setActiveMenu] = useState<BottomMenuId>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [signatureOpen, setSignatureOpen] = useState(false);
+  const [checkOpen, setCheckOpen] = useState(false);
+  const [showMissingHighlights, setShowMissingHighlights] = useState(false);
 
   const [pdfBusy, setPdfBusy] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -694,6 +710,30 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   };
 
   const totals = useMemo(() => computePaperAppTotals(sheet), [sheet]);
+  const missingItems = useMemo(() => getPaperMissingItems(sheet), [sheet]);
+  const missingKeys = useMemo(() => new Set(missingItems.map((m) => m.key)), [missingItems]);
+
+  const handleJumpToMissing = useCallback((item: PaperMissingItem) => {
+    setShowMissingHighlights(true);
+    let focusKey = item.key;
+    if (item.kind === 'day' && typeof item.day === 'number') {
+      focusKey = `day:${item.day}:${item.field ?? 'start'}`;
+    }
+    window.setTimeout(() => {
+      const target = rootRef.current?.querySelector(
+        `[data-paper-focus="${focusKey}"]`
+      ) as HTMLElement | null;
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+      target.focus();
+    }, 50);
+  }, []);
+
+  const isCellHighlightedMissing = (key: string) =>
+    showMissingHighlights && missingKeys.has(key);
+
+  const missingCellClass =
+    'ring-2 ring-inset ring-rose-500/80 bg-rose-500/[0.11]';
 
   const fittedDimensions = useMemo(() => {
     if (!deskSize || deskSize.width <= 0 || deskSize.height <= 0) return null;
@@ -833,11 +873,36 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
               </div>
             )}
 
+            {/* Floating Missing-Fields Highlight Banner */}
+            {showMissingHighlights && missingItems.length > 0 && (
+              <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-full bg-rose-600 text-white px-3 py-1 text-[11px] font-bold shadow-md whitespace-nowrap">
+                <button
+                  type="button"
+                  onClick={() => setCheckOpen(true)}
+                  className="flex items-center gap-1 cursor-pointer hover:underline"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{missingItems.length} missing</span>
+                </button>
+                <span className="opacity-50">·</span>
+                <button
+                  type="button"
+                  onClick={() => setShowMissingHighlights(false)}
+                  aria-label="Hide missing highlights"
+                  className="inline-flex items-center gap-0.5 cursor-pointer hover:opacity-80"
+                >
+                  <X className="w-3 h-3" />
+                  Hide
+                </button>
+              </div>
+            )}
+
             {/* Pen Inputs Overlay aligned to SPV-Blank-Timesheet.pdf */}
             <div className="absolute inset-0">
               {/* Employee Name */}
               <input
                 type="text"
+                data-paper-focus="basics:employee"
                 aria-label="Employee name"
                 maxLength={80}
                 value={sheet.employee}
@@ -852,7 +917,9 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   width: pctW(198),
                   height: pctH(20),
                 }}
-                className={`absolute px-1.5 font-semibold tracking-tight ${placeholderInkClass} ${cellHighlightClass}`}
+                className={`absolute px-1.5 font-semibold tracking-tight ${placeholderInkClass} ${cellHighlightClass} ${
+                  isCellHighlightedMissing('basics:employee') ? missingCellClass : ''
+                }`}
               />
 
               {/* Week Commencing */}
@@ -863,10 +930,13 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   width: pctW(186),
                   height: pctH(20),
                 }}
-                className="absolute flex items-center"
+                className={`absolute flex items-center ${
+                  isCellHighlightedMissing('basics:week') ? missingCellClass : ''
+                }`}
               >
                 <input
                   type="text"
+                  data-paper-focus="basics:week"
                   aria-label="Week commencing"
                   maxLength={40}
                   value={sheet.weekCommencing}
@@ -913,6 +983,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
               {/* Foreman Name */}
               <input
                 type="text"
+                data-paper-focus="basics:foreman"
                 aria-label="Foreman name"
                 maxLength={80}
                 value={sheet.foreman}
@@ -927,12 +998,15 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   width: pctW(180),
                   height: pctH(20),
                 }}
-                className={`absolute px-1.5 font-semibold tracking-tight ${placeholderInkClass} ${cellHighlightClass}`}
+                className={`absolute px-1.5 font-semibold tracking-tight ${placeholderInkClass} ${cellHighlightClass} ${
+                  isCellHighlightedMissing('basics:foreman') ? missingCellClass : ''
+                }`}
               />
 
               {/* Foreman Signature Box */}
               <button
                 type="button"
+                data-paper-focus="signature"
                 aria-label="Foreman signature"
                 onClick={() => setSignatureOpen(true)}
                 style={{
@@ -942,7 +1016,9 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   width: pctW(176),
                   height: pctH(25),
                 }}
-                className={`absolute px-1.5 flex items-center justify-center cursor-pointer ${cellHighlightClass}`}
+                className={`absolute px-1.5 flex items-center justify-center cursor-pointer ${cellHighlightClass} ${
+                  isCellHighlightedMissing('signature') ? missingCellClass : ''
+                }`}
               >
                 {sheet.signature ? (
                   <img
@@ -977,8 +1053,23 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                 const amState = cellHighlight('amWork');
                 const pmState = cellHighlight('pmWork');
 
+                const rowMissing = isCellHighlightedMissing(`row:${i}`);
+
                 return (
                   <React.Fragment key={dayName}>
+                    {/* Empty Weekday Row Highlight */}
+                    {rowMissing && (
+                      <div
+                        style={{
+                          left: pctX(COLS[1]),
+                          top: topCss,
+                          width: pctW(COLS[8] - COLS[1]),
+                          height: heightCss,
+                        }}
+                        className="pointer-events-none absolute border-2 border-dashed border-rose-500/80 bg-rose-500/[0.08] z-[5]"
+                      />
+                    )}
+
                     {/* Start */}
                     <div
                       data-paper-cell={startState.key}
@@ -994,11 +1085,14 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                           ? 'ring-2 ring-inset ring-sky-600 bg-sky-500/15'
                           : startState.isTarget
                             ? 'ring-2 ring-inset ring-sky-500 bg-sky-500/20'
-                            : ''
+                            : isCellHighlightedMissing(`day:${i}:start`)
+                              ? missingCellClass
+                              : ''
                       }`}
                     >
                       <input
                         type="text"
+                        data-paper-focus={`day:${i}:start`}
                         inputMode="numeric"
                         autoComplete="off"
                         autoCorrect="off"
@@ -1047,11 +1141,14 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                           ? 'ring-2 ring-inset ring-sky-600 bg-sky-500/15'
                           : finishState.isTarget
                             ? 'ring-2 ring-inset ring-sky-500 bg-sky-500/20'
-                            : ''
+                            : isCellHighlightedMissing(`day:${i}:finish`)
+                              ? missingCellClass
+                              : ''
                       }`}
                     >
                       <input
                         type="text"
+                        data-paper-focus={`day:${i}:finish`}
                         inputMode="numeric"
                         autoComplete="off"
                         autoCorrect="off"
@@ -1105,6 +1202,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                     >
                       <input
                         type="text"
+                        data-paper-focus={`day:${i}:lodge`}
                         inputMode="decimal"
                         autoComplete="off"
                         autoCorrect="off"
@@ -1150,11 +1248,14 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                           ? 'ring-2 ring-inset ring-sky-600 bg-sky-500/15'
                           : hoursState.isTarget
                             ? 'ring-2 ring-inset ring-sky-500 bg-sky-500/20'
-                            : ''
+                            : isCellHighlightedMissing(`day:${i}:hours`)
+                              ? missingCellClass
+                              : ''
                       }`}
                     >
                       <input
                         type="text"
+                        data-paper-focus={`day:${i}:hours`}
                         inputMode="decimal"
                         autoComplete="off"
                         autoCorrect="off"
@@ -1188,6 +1289,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                     {/* Job No & Site */}
                     <CenteredPaperTextarea
                       cellKey={locState.key}
+                      focusKey={`day:${i}:location`}
                       ariaLabel={`${dayName} job number and site`}
                       maxLength={180}
                       value={row.location}
@@ -1207,6 +1309,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       }}
                       boxClassName="bg-transparent hover:bg-sky-500/[0.06] transition-colors px-[2px] py-0.5"
                       textClassName="font-normal tracking-[-0.015em]"
+                      isMissing={isCellHighlightedMissing(`day:${i}:location`)}
                       isDragSource={locState.isSource}
                       isDragTarget={locState.isTarget}
                       dragPreviewText={dragFill?.sourceValue ?? null}
@@ -1223,6 +1326,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                     {/* Morning Work (07:00-13:00) */}
                     <CenteredPaperTextarea
                       cellKey={amState.key}
+                      focusKey={`day:${i}:amWork`}
                       ariaLabel={`${dayName} morning work`}
                       maxLength={350}
                       value={row.amWork}
@@ -1242,6 +1346,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       }}
                       boxClassName="bg-transparent hover:bg-sky-500/[0.06] transition-colors px-1 py-0.5"
                       textClassName="font-normal"
+                      isMissing={isCellHighlightedMissing(`day:${i}:amWork`)}
                       isDragSource={amState.isSource}
                       isDragTarget={amState.isTarget}
                       dragPreviewText={dragFill?.sourceValue ?? null}
@@ -1258,6 +1363,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                     {/* Afternoon Work (13:00-19:00) */}
                     <CenteredPaperTextarea
                       cellKey={pmState.key}
+                      focusKey={`day:${i}:pmWork`}
                       ariaLabel={`${dayName} afternoon work`}
                       maxLength={350}
                       value={row.pmWork}
@@ -1277,6 +1383,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       }}
                       boxClassName="bg-transparent hover:bg-sky-500/[0.06] transition-colors px-1 py-0.5"
                       textClassName="font-normal"
+                      isMissing={isCellHighlightedMissing(`day:${i}:pmWork`)}
                       isDragSource={pmState.isSource}
                       isDragTarget={pmState.isTarget}
                       dragPreviewText={dragFill?.sourceValue ?? null}
@@ -1395,6 +1502,11 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         onToggleFullScreen={toggleFullScreen}
         onResetView={resetView}
         pdfBusy={pdfBusy}
+        missingCount={missingItems.length}
+        onOpenCheck={() => {
+          setShowMissingHighlights(true);
+          setCheckOpen(true);
+        }}
         onPdfAction={handlePdfAction}
       />
 
@@ -1427,12 +1539,28 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         onSave={(sig) => commitSheetWithHistory({ ...sheet, signature: sig })}
       />
 
+      {/* Missing Cells & Rows Check Modal */}
+      <PaperCheckModal
+        open={checkOpen}
+        missing={missingItems}
+        highlightsVisible={showMissingHighlights}
+        onClose={() => setCheckOpen(false)}
+        onJumpToMissing={handleJumpToMissing}
+        onToggleHighlights={() => setShowMissingHighlights((v) => !v)}
+        onOpenPreview={() => handlePdfAction('preview')}
+      />
+
       {/* Official PDF Preview Modal */}
       <PaperPdfPreviewModal
         open={previewOpen}
         pdfBlob={previewBlob}
         filename={previewFilename}
+        missingItems={missingItems}
         onClose={() => setPreviewOpen(false)}
+        onOpenCheck={() => {
+          setShowMissingHighlights(true);
+          setCheckOpen(true);
+        }}
         onSend={() => handlePdfAction('send')}
         onSave={() => handlePdfAction('save')}
         onPrint={() => handlePdfAction('print')}

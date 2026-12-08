@@ -1,7 +1,9 @@
 import React, { useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Calendar,
   Check,
+  CheckCircle2,
   Download,
   Eraser,
   Expand,
@@ -55,6 +57,8 @@ interface PaperBottomBarProps {
   onToggleFullScreen: () => void;
   onResetView: () => void;
   pdfBusy: boolean;
+  missingCount: number;
+  onOpenCheck: () => void;
   onPdfAction: (action: 'send' | 'save' | 'print' | 'preview') => void;
 }
 
@@ -80,6 +84,8 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
   onToggleFullScreen,
   onResetView,
   pdfBusy,
+  missingCount,
+  onOpenCheck,
   onPdfAction,
 }) => {
   const [confirmClearAll, setConfirmClearAll] = useState(false);
@@ -550,6 +556,31 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                   <X className="w-4 h-4" />
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onSetActiveMenu(null);
+                  onOpenCheck();
+                }}
+                className={`w-full min-h-[46px] px-4 rounded-xl border text-xs sm:text-sm font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                  missingCount === 0
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                    : 'border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  {missingCount === 0 ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  )}
+                  {missingCount === 0 ? 'Check — All done' : `Check (${missingCount} missing)`}
+                </span>
+                <span className="text-[11px] font-semibold opacity-80">
+                  {missingCount === 0 ? 'Ready' : 'View & highlight'}
+                </span>
+              </button>
 
               <button
                 type="button"

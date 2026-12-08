@@ -19,6 +19,7 @@ import {
 import {
   PAPER_SHORT_DAYS,
   computePaperAppTotals,
+  getPaperMissingItems,
   loadPaperHourlyRate,
   loadPaperPhrases,
   loadPaperSites,
@@ -77,28 +78,10 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
 
   const totals = useMemo(() => computePaperAppTotals(sheet), [sheet]);
 
-  const missingList = useMemo(() => {
-    const items: string[] = [];
-    if (!sheet.employee.trim()) items.push('Employee name');
-    if (!sheet.weekCommencing.trim()) items.push('Week commencing date');
-    if (!sheet.foreman.trim()) items.push('Foreman name');
-    if (!sheet.signature) items.push('Foreman signature');
-    sheet.days.forEach((row, idx) => {
-      const active = Boolean(
-        row.start.trim() ||
-          row.finish.trim() ||
-          row.hours.trim() ||
-          row.location.trim() ||
-          row.amWork.trim() ||
-          row.pmWork.trim()
-      );
-      if (!active) return;
-      if (!row.start.trim() || !row.finish.trim()) items.push(`${PAPER_SHORT_DAYS[idx]} start/finish`);
-      if (!row.location.trim()) items.push(`${PAPER_SHORT_DAYS[idx]} job site`);
-      if (!row.amWork.trim() && !row.pmWork.trim()) items.push(`${PAPER_SHORT_DAYS[idx]} work description`);
-    });
-    return items;
-  }, [sheet]);
+  const missingList = useMemo(
+    () => getPaperMissingItems(sheet).map((m) => m.label),
+    [sheet]
+  );
 
   if (!open) return null;
 

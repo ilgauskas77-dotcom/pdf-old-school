@@ -1,4 +1,10 @@
-import type { PaperDayRow, PaperSavedSite, PaperSheetData, PenInkColor } from './types';
+import type {
+  PaperDayRow,
+  PaperMissingItem,
+  PaperSavedSite,
+  PaperSheetData,
+  PenInkColor,
+} from './types';
 
 export const PAPER_DAYS = [
   'Monday',
@@ -363,4 +369,156 @@ export function hasAnySheetContent(sheet: PaperSheetData): boolean {
         Object.values(d).some((v) => typeof v === 'string' && v.trim().length > 0)
       )
   );
+}
+
+export function getPaperMissingItems(sheet: PaperSheetData): PaperMissingItem[] {
+  const missing: PaperMissingItem[] = [];
+
+  if (!sheet.employee.trim()) {
+    missing.push({
+      key: 'basics:employee',
+      label: 'Employee name',
+      kind: 'basics',
+      target: 'employee',
+    });
+  }
+  if (!sheet.weekCommencing.trim()) {
+    missing.push({
+      key: 'basics:week',
+      label: 'Week commencing',
+      kind: 'basics',
+      target: 'week',
+    });
+  }
+  if (!sheet.foreman.trim()) {
+    missing.push({
+      key: 'basics:foreman',
+      label: 'Foreman name',
+      kind: 'basics',
+      target: 'foreman',
+    });
+  }
+
+  sheet.days.forEach((row, i) => {
+    const hasAnyCell = Boolean(
+      row.start.trim() ||
+        row.finish.trim() ||
+        row.lodge.trim() ||
+        row.hours.trim() ||
+        row.location.trim() ||
+        row.amWork.trim() ||
+        row.pmWork.trim()
+    );
+
+    if (!hasAnyCell) {
+      if (i < 5) {
+        missing.push({
+          key: `row:${i}`,
+          label: `${PAPER_DAYS[i]}: Unfilled day row`,
+          kind: 'day',
+          day: i,
+          field: 'start',
+          isEmptyRow: true,
+        });
+      }
+      return;
+    }
+
+    const add = (field: keyof PaperDayRow, title: string) => {
+      missing.push({
+        key: `day:${i}:${field}`,
+        label: `${PAPER_DAYS[i]}: ${title}`,
+        kind: 'day',
+        day: i,
+        field,
+      });
+    };
+
+    if (!row.start.trim()) add('start', 'Start time');
+    if (!row.finish.trim()) add('finish', 'Finish time');
+    if (!row.hours.trim()) add('hours', 'Hours');
+    if (!row.location.trim()) add('location', 'Job No & Site');
+    if (!row.amWork.trim()) add('amWork', 'Morning work (07:00-13:00)');
+    if (!row.pmWork.trim()) add('pmWork', 'Afternoon work (13:00-19:00)');
+  });
+
+  if (!sheet.signature) {
+    missing.push({
+      key: 'signature',
+      label: 'Foreman signature',
+      kind: 'signature',
+    });
+  }
+
+  return missing;
+}
+
+export interface PaperMissingOverlayRect {
+  key: string;
+  label: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+const PAPER_PDF_W = 595.2756;
+const PAPER_PDF_H = 841.8898;
+const PAPER_COLS = [36, 54, 108, 156, 192, 228, 292, 426, 560] as const;
+const PAPER_ROW_TOP = 672;
+const PAPER_ROW_HEIGHT = 78;
+
+export function getPaperMissingRegions(
+  missingItems: PaperMissingItem[]
+): PaperMissingOverlayRect[] {
+  const rects: PaperMissingOverlayRect[] = [];
+  const toRect = (key: string, label: string, x: number, pdfTop: number, w: number, h: number) => {
+    rects.push({
+      key,
+      label,
+      left: (x / PAPER_PDF_W) * 100,
+      top: ((PAPER_PDF_H - pdfTop) / PAPER_PDF_H) * 100,
+      width: (w / PAPER_PDF_W) * 100,
+      height: (h / PAPER_PDF_H) * 100,
+    });
+  };
+
+  for (const item of missingItems) {
+    if (item.kind === 'basics') {
+      if (item.target === 'employee') toRect(item.key, item.label, 122, 787, 198, 20);
+      else if (item.target === 'week') toRect(item.key, item.label, 363, 787, 186, 20);
+      else if (item.target === 'foreman') toRect(item.key, item.label, 122, 765, 180, 20);
+    } else if (item.kind === 'signature') {
+      toRect(item.key, item.label, 382, 768, 176, 25);
+    } else if (item.kind === 'day' && typeof item.day === 'number') {
+      const topPdf = PAPER_ROW_TOP - item.day * PAPER_ROW_HEIGHT;
+      const h = PAPER_ROW_HEIGHT - 1;
+      if (item.isEmptyRow) {
+        toRect(item.key, item.label, PAPER_COLS[1], topPdf, PAPER_COLS[8] - PAPER_COLS[1], h);
+      } else if (item.field) {
+        const colIdxMap: Partial<Record<keyof PaperDayRow, number>> = {
+          start: 1,
+          finish: 2,
+          lodge: 3,
+          hours: 4,
+          location: 5,
+          amWork: 6,
+          pmWork: 7,
+        };
+        const col = colIdxMap[item.field];
+        if (col !== undefined) {
+          toRect(
+            item.key,
+            item.label,
+            PAPER_COLS[col],
+            topPdf,
+            PAPER_COLS[col + 1] - PAPER_COLS[col],
+            h
+          );
+        }
+      }
+    }
+  }
+
+  return rects;
 }
