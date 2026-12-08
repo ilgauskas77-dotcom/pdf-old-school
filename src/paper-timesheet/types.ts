@@ -50,6 +50,8 @@ export interface RenderedPaperPdfPage {
 }
 
 export interface PaperTimesheetAppProps {
+  /** Render inside a host layout below a parent header (standalone full-viewport when false) */
+  embedded?: boolean;
   /** Optional exit handler when embedded inside another app */
   onExit?: () => void;
   /** Optional handler to lock & return to host app */

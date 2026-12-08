@@ -168,6 +168,7 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
 };
 
 export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
+  embedded = false,
   onExit,
   onLockAndExit,
   onPullExternalSheet,
@@ -683,10 +684,14 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   return (
     <div
       ref={rootRef}
-      className="fixed inset-0 z-50 flex flex-col bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden"
+      className={
+        !embedded || isFullScreen
+          ? 'fixed inset-0 z-50 flex flex-col bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden'
+          : 'flex-1 flex flex-col min-h-0 bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden'
+      }
     >
-      {/* Ultra-slim Header (hidden in Full Screen so sheet gets maximum room) */}
-      {!isFullScreen && (
+      {/* Ultra-slim Header (standalone mode only, hidden when embedded or in Full Screen) */}
+      {!embedded && !isFullScreen && (
         <header className="h-10 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
