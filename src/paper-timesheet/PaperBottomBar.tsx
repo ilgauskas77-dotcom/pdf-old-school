@@ -154,7 +154,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
       if (!worked) return row;
       const start = '07:30';
       const finish = '17:00';
-      const lodge = longWeek ? (idx < 6 ? '40' : row.lodge) : idx < 5 ? '40' : row.lodge;
+      const lodge = longWeek ? (idx < 6 ? '50' : row.lodge) : idx < 5 ? '50' : row.lodge;
       return {
         ...row,
         start,
@@ -165,7 +165,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
     });
     onUpdateSheet(
       { ...sheet, days },
-      longWeek ? 'Filled Long week Mon–Sun hours & £40 lodge.' : 'Filled Standard week Mon–Fri hours & £40 lodge.'
+      longWeek ? 'Filled Long week Mon–Sun hours & £50 lodge.' : 'Filled Standard week Mon–Fri hours & £50 lodge.'
     );
     onSetActiveMenu(null);
   };

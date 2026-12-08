@@ -25,6 +25,7 @@ import {
   hasAnySheetContent,
   loadPaperHourlyRate,
   loadPaperWeeksHistory,
+  parseNumericCell,
   savePaperHourlyRate,
   savePaperWeeksHistory,
 } from './storage';
@@ -182,11 +183,15 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
     onUpdateSheet({ ...sheet, inkColor: color }, `Pen changed to ${color} biro.`);
   };
 
-  const weekdayPay = totals.weekdayHours * hourlyRate;
-  const weekendPay = (totals.saturdayHours + totals.sundayHours) * hourlyRate * 1.5;
-  const grossPay = weekdayPay + weekendPay;
+  const effectiveHours = sheet.totalHours.trim()
+    ? parseNumericCell(sheet.totalHours)
+    : totals.hoursTotal;
+  const effectiveLodge = sheet.totalLodge.trim()
+    ? parseNumericCell(sheet.totalLodge)
+    : totals.lodgeTotal;
+  const grossPay = effectiveHours * hourlyRate;
   const cisDeduction = grossPay * 0.2;
-  const netEstimated = grossPay - cisDeduction + totals.lodgeTotal;
+  const netEstimated = grossPay - cisDeduction + effectiveLodge;
 
   const tabs: Array<{ id: ToolTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'pay', label: 'Pay', icon: Calculator },

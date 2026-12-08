@@ -81,7 +81,7 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
             <ul className="space-y-1">
               <li>
                 <strong>Week:</strong> Pick Monday date, names, or one-tap Mon–Fri / Mon–Sun fill
-                (with £40 lodge).
+                (with £50 lodge).
               </li>
               <li>
                 <strong>Undo / Clear:</strong> Tap to undo last edit; hold to redo or clear days,
