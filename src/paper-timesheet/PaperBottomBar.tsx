@@ -8,7 +8,6 @@ import {
   Eraser,
   Expand,
   Eye,
-  FileDown,
   Maximize2,
   Minimize2,
   Minus,
@@ -530,7 +529,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
-                    Share & Export PDF
+                    Check & Send PDF
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Official A4 SPV Paper Timesheet
@@ -677,33 +676,25 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
             </span>
           </button>
 
-          {/* 3. Center: View / Zoom / Fit 100% / Full Screen */}
+          {/* 3. Center: Check / Send */}
           <button
             type="button"
-            title="Tap: Zoom & Fit 100% · Hold: Toggle Full Screen"
-            {...makePressHandlers(
-              () => toggleMenu('view'),
-              () => {
-                onSetActiveMenu(null);
-                onToggleFullScreen();
-              }
-            )}
+            title="Check, Preview, Save, Print or Send PDF"
+            {...makePressHandlers(() => toggleMenu('pdf'))}
             className="touch-none h-full min-h-[44px] flex items-center justify-center cursor-pointer"
           >
             <span
-              className={`h-11 px-3.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 shadow-sm transition-colors ${
-                activeMenu === 'view' || isFullScreen
+              className={`h-11 px-4 rounded-2xl flex flex-col items-center justify-center gap-0.5 shadow-sm transition-colors ${
+                activeMenu === 'pdf'
                   ? 'bg-sky-600 text-white'
                   : 'bg-[#162d4b] text-white dark:bg-amber-500 dark:text-slate-950'
               }`}
             >
-              {isFit ? (
-                <Maximize2 className="w-[18px] h-[18px]" />
-              ) : (
-                <Minimize2 className="w-[18px] h-[18px]" />
-              )}
-              <span className="text-[10px] font-extrabold tracking-tight leading-none whitespace-nowrap tabular-nums">
-                {isFit ? (isFullScreen ? 'Full' : 'Fit 100%') : `${effectiveScalePct}%`}
+              <span className="text-[11px] font-extrabold tracking-tight leading-none whitespace-nowrap">
+                Check
+              </span>
+              <span className="text-[11px] font-extrabold tracking-tight leading-none whitespace-nowrap">
+                Send
               </span>
             </span>
           </button>
@@ -728,23 +719,30 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
             </span>
           </button>
 
-          {/* 5. Share PDF */}
+          {/* 5. View / Zoom / Fit 100% / Full Screen */}
           <button
             type="button"
-            title="Share, Send, Save or Print PDF"
+            title="Tap: Zoom & Fit 100% · Hold: Toggle Full Screen"
             {...makePressHandlers(
-              () => toggleMenu('pdf'),
-              () => onPdfAction('send')
+              () => toggleMenu('view'),
+              () => {
+                onSetActiveMenu(null);
+                onToggleFullScreen();
+              }
             )}
             className={`touch-none h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-              activeMenu === 'pdf'
+              activeMenu === 'view' || isFullScreen
                 ? 'text-[#162d4b] dark:text-amber-400 bg-slate-100/80 dark:bg-slate-800/80'
-                : 'text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <FileDown className="w-[19px] h-[19px]" />
-            <span className="text-[10px] font-bold tracking-tight leading-none whitespace-nowrap">
-              Share PDF
+            {isFit ? (
+              <Maximize2 className="w-[19px] h-[19px]" />
+            ) : (
+              <Minimize2 className="w-[19px] h-[19px]" />
+            )}
+            <span className="text-[10px] font-bold tracking-tight leading-none whitespace-nowrap tabular-nums">
+              {isFit ? (isFullScreen ? 'Full' : 'Fit 100%') : `${effectiveScalePct}%`}
             </span>
           </button>
         </div>
