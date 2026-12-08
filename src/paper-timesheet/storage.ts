@@ -1,0 +1,366 @@
+import type { PaperDayRow, PaperSavedSite, PaperSheetData, PenInkColor } from './types';
+
+export const PAPER_DAYS = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
+
+export const PAPER_SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+
+const PAPER_SHEET_KEY = 'spv-paper-app-sheet-v1';
+const PAPER_PHRASES_KEY = 'spv-paper-app-phrases-v1';
+const PAPER_SITES_KEY = 'spv-paper-app-sites-v1';
+const PAPER_RATE_KEY = 'spv-paper-app-rate-v1';
+
+export const DEFAULT_WORK_PHRASES: string[] = [
+  'Fitted timber stud partition frames',
+  'Fixed plasterboard & tape joints',
+  'Installed internal doors, frames & ironmongery',
+  'Fitted skirting boards & architraves',
+  'First fix timber framing & noggins',
+  'Installed suspended ceiling grid & tiles',
+  'Fitted display shelving & shopfront trims',
+  'Snagging, finishing & site tidy',
+];
+
+export const DEFAULT_SAVED_SITES: PaperSavedSite[] = [
+  { id: 'site-1', job: '5668', site: 'Cognita', town: 'London' },
+  { id: 'site-2', job: '5670', site: 'New York', town: 'Manchester' },
+];
+
+export function blankPaperRow(): PaperDayRow {
+  return {
+    start: '',
+    finish: '',
+    lodge: '',
+    hours: '',
+    location: '',
+    amWork: '',
+    pmWork: '',
+  };
+}
+
+export function blankPaperAppSheet(inkColor: PenInkColor = 'blue'): PaperSheetData {
+  return {
+    employee: '',
+    weekCommencing: '',
+    foreman: '',
+    signature: null,
+    inkColor,
+    totalLodge: '',
+    totalHours: '',
+    days: Array.from({ length: 7 }, blankPaperRow),
+  };
+}
+
+function trimStr(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.slice(0, max) : '';
+}
+
+export function normalisePaperAppSheet(raw: unknown): PaperSheetData {
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const inkColor: PenInkColor = obj.inkColor === 'black' ? 'black' : 'blue';
+  const rawDays = Array.isArray(obj.days) ? obj.days : [];
+
+  const days: PaperDayRow[] = Array.from({ length: 7 }, (_, i) => {
+    const r =
+      rawDays[i] && typeof rawDays[i] === 'object'
+        ? (rawDays[i] as Record<string, unknown>)
+        : {};
+    return {
+      start: trimStr(r.start, 16),
+      finish: trimStr(r.finish, 16),
+      lodge: trimStr(r.lodge, 16),
+      hours: trimStr(r.hours, 16),
+      location: trimStr(r.location, 180),
+      amWork: trimStr(r.amWork, 350),
+      pmWork: trimStr(r.pmWork, 350),
+    };
+  });
+
+  const sig =
+    typeof obj.signature === 'string' &&
+    /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(obj.signature) &&
+    obj.signature.length < 1_200_000
+      ? obj.signature
+      : null;
+
+  return {
+    employee: trimStr(obj.employee, 80),
+    weekCommencing: trimStr(obj.weekCommencing, 40),
+    foreman: trimStr(obj.foreman, 80),
+    signature: sig,
+    inkColor,
+    totalLodge: trimStr(obj.totalLodge, 20),
+    totalHours: trimStr(obj.totalHours, 20),
+    days,
+  };
+}
+
+export function clonePaperSheet(sheet: PaperSheetData): PaperSheetData {
+  return {
+    ...sheet,
+    days: sheet.days.map((row) => ({ ...row })),
+  };
+}
+
+export function loadPaperAppSheet(): PaperSheetData {
+  try {
+    const raw = localStorage.getItem(PAPER_SHEET_KEY);
+    if (raw) return normalisePaperAppSheet(JSON.parse(raw));
+    // First run: gracefully seed from existing paper draft if present so no work is lost
+    const legacyRaw = localStorage.getItem('spv-paper-sheet-v1');
+    if (legacyRaw) return normalisePaperAppSheet(JSON.parse(legacyRaw));
+    return blankPaperAppSheet();
+  } catch {
+    return blankPaperAppSheet();
+  }
+}
+
+export function savePaperAppSheet(sheet: PaperSheetData): boolean {
+  try {
+    localStorage.setItem(PAPER_SHEET_KEY, JSON.stringify(sheet));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadPaperPhrases(): string[] {
+  try {
+    const raw = localStorage.getItem(PAPER_PHRASES_KEY);
+    if (!raw) return [...DEFAULT_WORK_PHRASES];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [...DEFAULT_WORK_PHRASES];
+    return parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 60);
+  } catch {
+    return [...DEFAULT_WORK_PHRASES];
+  }
+}
+
+export function savePaperPhrases(phrases: string[]): void {
+  try {
+    localStorage.setItem(PAPER_PHRASES_KEY, JSON.stringify(phrases.slice(0, 60)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadPaperSites(): PaperSavedSite[] {
+  try {
+    const raw = localStorage.getItem(PAPER_SITES_KEY);
+    if (!raw) return [...DEFAULT_SAVED_SITES];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [...DEFAULT_SAVED_SITES];
+    return parsed
+      .filter(
+        (x): x is PaperSavedSite =>
+          Boolean(x && typeof x === 'object' && typeof (x as PaperSavedSite).id === 'string')
+      )
+      .slice(0, 40);
+  } catch {
+    return [...DEFAULT_SAVED_SITES];
+  }
+}
+
+export function savePaperSites(sites: PaperSavedSite[]): void {
+  try {
+    localStorage.setItem(PAPER_SITES_KEY, JSON.stringify(sites.slice(0, 40)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadPaperHourlyRate(): number {
+  try {
+    const raw = localStorage.getItem(PAPER_RATE_KEY);
+    const num = Number(raw);
+    return Number.isFinite(num) && num > 0 ? num : 22;
+  } catch {
+    return 22;
+  }
+}
+
+export function savePaperHourlyRate(rate: number): void {
+  try {
+    if (Number.isFinite(rate) && rate > 0) {
+      localStorage.setItem(PAPER_RATE_KEY, String(rate));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function timeToMinutes(value: string | undefined): number | null {
+  if (!value || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
+  return Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+}
+
+export function sanitizeTimeTyping(raw: string): string {
+  const clean = raw.replace(/[^0-9:]/g, '');
+  if (!clean) return '';
+  if (clean.includes(':')) {
+    const [h, ...rest] = clean.split(':');
+    return `${h.slice(0, 2)}:${rest.join('').slice(0, 2)}`;
+  }
+  if (clean.length >= 4) {
+    const d = clean.slice(0, 4);
+    const h = Math.min(23, Number(d.slice(0, 2)));
+    const m = Math.min(59, Number(d.slice(2, 4)));
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+  return clean.slice(0, 3);
+}
+
+export function formatTimeOnBlur(raw: string): string {
+  const clean = raw.replace(/[^0-9:]/g, '');
+  if (!clean) return '';
+  if (clean.includes(':')) {
+    const [hp, ...rest] = clean.split(':');
+    const mp = rest.join('');
+    if (!hp && !mp) return '';
+    const h = Math.min(23, Number(hp || '0'));
+    const m = mp.length === 1 ? Math.min(59, Number(mp) * 10) : Math.min(59, Number(mp || '0'));
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+  const d = clean.slice(0, 4);
+  if (!d) return '';
+  if (d.length === 1) return `0${d}:00`;
+  if (d.length === 2) {
+    const num = Number(d);
+    if (num <= 23) return `${d}:00`;
+    return `0${d[0]}:${String(Math.min(59, Number(d[1]) * 10)).padStart(2, '0')}`;
+  }
+  if (d.length === 3) {
+    if (Number(d[0]) >= 3 || Number(d.slice(0, 2)) > 23) {
+      return `0${d[0]}:${String(Math.min(59, Number(d.slice(1)))).padStart(2, '0')}`;
+    }
+    return `${d.slice(0, 2)}:${String(Math.min(59, Number(d[2]) * 10)).padStart(2, '0')}`;
+  }
+  const h = Math.min(23, Number(d.slice(0, 2)));
+  const m = Math.min(59, Number(d.slice(2, 4)));
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export function sanitizeDecimal(raw: string): string {
+  const normalized = raw.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+  const parts = normalized.split('.');
+  if (parts.length === 1) return parts[0].slice(0, 5);
+  return `${parts[0].slice(0, 5)}.${parts.slice(1).join('').slice(0, 2)}`;
+}
+
+export function calculatePaperDayHours(start: string, finish: string): string {
+  const s = timeToMinutes(start);
+  const f = timeToMinutes(finish);
+  if (s === null || f === null || s === f) return '';
+  const minutes = (f - s + 1440) % 1440;
+  if (minutes < 60) return '';
+  return String(Math.round(((minutes - 60) / 60) * 100) / 100);
+}
+
+export function parseNumericCell(value: string): number {
+  const cleaned = value.replace(/[£,\s]/g, '').trim();
+  if (!cleaned) return 0;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : 0;
+}
+
+export function computePaperAppTotals(sheet: PaperSheetData): {
+  autoLodge: string;
+  autoHours: string;
+  lodgeTotal: number;
+  hoursTotal: number;
+  weekdayHours: number;
+  saturdayHours: number;
+  sundayHours: number;
+  workedDays: number;
+} {
+  let lodgeSum = 0;
+  let hasLodge = false;
+  let hoursSum = 0;
+  let hasHours = false;
+  let weekdayHours = 0;
+  let saturdayHours = 0;
+  let sundayHours = 0;
+  let workedDays = 0;
+
+  sheet.days.forEach((row, idx) => {
+    const hasRowActivity = Boolean(
+      row.start.trim() ||
+        row.finish.trim() ||
+        row.hours.trim() ||
+        row.location.trim() ||
+        row.amWork.trim() ||
+        row.pmWork.trim()
+    );
+    if (hasRowActivity) workedDays++;
+
+    if (row.lodge.trim()) {
+      const n = parseNumericCell(row.lodge);
+      if (n !== 0 || /^0+(?:\.0+)?$/.test(row.lodge.replace(/[£,\s]/g, ''))) {
+        hasLodge = true;
+        lodgeSum += n;
+      }
+    }
+
+    if (row.hours.trim()) {
+      const n = parseNumericCell(row.hours);
+      if (n !== 0 || /^0+(?:\.0+)?$/.test(row.hours.replace(/[£,\s]/g, ''))) {
+        hasHours = true;
+        hoursSum += n;
+        if (idx < 5) weekdayHours += n;
+        else if (idx === 5) saturdayHours += n;
+        else sundayHours += n;
+      }
+    }
+  });
+
+  return {
+    autoLodge: hasLodge ? `£${lodgeSum.toFixed(2)}` : '',
+    autoHours: hasHours ? String(Number(hoursSum.toFixed(2))) : '',
+    lodgeTotal: lodgeSum,
+    hoursTotal: hoursSum,
+    weekdayHours,
+    saturdayHours,
+    sundayHours,
+    workedDays,
+  };
+}
+
+export function getMondayIso(offsetWeeks = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + offsetWeeks * 7);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+}
+
+export function formatLongDate(isoDate: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate;
+  const d = new Date(`${isoDate}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  return d.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+export function hasAnySheetContent(sheet: PaperSheetData): boolean {
+  return Boolean(
+    sheet.employee.trim() ||
+      sheet.weekCommencing.trim() ||
+      sheet.foreman.trim() ||
+      sheet.signature ||
+      sheet.totalLodge.trim() ||
+      sheet.totalHours.trim() ||
+      sheet.days.some((d) =>
+        Object.values(d).some((v) => typeof v === 'string' && v.trim().length > 0)
+      )
+  );
+}
