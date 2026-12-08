@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Calendar, Loader2, Lock, LogOut, X } from 'lucide-react';
+import { AlertTriangle, Calendar, Info, Loader2, Lock, LogOut, X } from 'lucide-react';
+import { PaperAboutModal } from './PaperAboutModal';
 import { PaperBottomBar, type BottomMenuId, type ZoomMode } from './PaperBottomBar';
 import { PaperCheckModal } from './PaperCheckModal';
 import { PaperPdfPreviewModal } from './PaperPdfPreviewModal';
@@ -219,6 +220,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   const [toolsOpen, setToolsOpen] = useState(false);
   const [signatureOpen, setSignatureOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [showMissingHighlights, setShowMissingHighlights] = useState(false);
 
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -818,6 +820,15 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setAboutOpen(true)}
+              aria-label="About Grandad Timesh*t"
+              className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <Info className="w-3.5 h-3.5" />
+              <span>About</span>
+            </button>
             {onExit && (
               <button
                 type="button"
@@ -1584,6 +1595,9 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         onSave={() => handlePdfAction('save')}
         onPrint={() => handlePdfAction('print')}
       />
+
+      {/* Quick Guide & Phone Install Info Modal */}
+      <PaperAboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   );
 };

@@ -62,7 +62,7 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
   onUpdateSheet,
   onToast,
 }) => {
-  const [tab, setTab] = useState<ToolTab>('copy');
+  const [tab, setTab] = useState<ToolTab>('pay');
   const [copyExpanded, setCopyExpanded] = useState(false);
   const [history, setHistory] = useState<PaperSavedWeek[]>(() => loadPaperWeeksHistory());
   const [hourlyRate, setHourlyRate] = useState<number>(() => loadPaperHourlyRate());
@@ -189,10 +189,10 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
   const netEstimated = grossPay - cisDeduction + totals.lodgeTotal;
 
   const tabs: Array<{ id: ToolTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+    { id: 'pay', label: 'Pay', icon: Calculator },
+    { id: 'theme', label: 'Theme', icon: Moon },
     { id: 'copy', label: 'Copy', icon: Copy },
     { id: 'history', label: 'History', icon: History },
-    { id: 'theme', label: 'Theme', icon: Moon },
-    { id: 'pay', label: 'Pay', icon: Calculator },
   ];
 
   const themeOptions: Array<{
@@ -227,7 +227,7 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
               Tools
             </h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Copy, history, appearance & pay calculator
+              Pay, theme, copy & history
             </p>
           </div>
           <button

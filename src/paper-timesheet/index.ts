@@ -1,4 +1,5 @@
 export { PaperTimesheetApp } from './PaperTimesheetApp';
+export { PaperAboutModal } from './PaperAboutModal';
 export { PaperAppLockModal, PAPER_APP_PASSCODE } from './PaperAppLockModal';
 export { PaperBottomBar } from './PaperBottomBar';
 export { PaperCheckModal } from './PaperCheckModal';
