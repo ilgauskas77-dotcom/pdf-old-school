@@ -89,8 +89,8 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
             </h3>
             <ul className="space-y-1">
               <li>
-                <strong>Week:</strong> Pick Monday date, names, or one-tap Mon–Fri / Mon–Sun fill
-                (with £50 lodge).
+                <strong>Week:</strong> Tap to pick Monday date, names, or one-tap Mon–Fri / Mon–Sun
+                fill (with £50 lodge); hold for quick back-and-forth week switching.
               </li>
               <li>
                 <strong>Undo / Clear:</strong> Tap to undo last edit; hold to redo or clear days,
@@ -102,10 +102,9 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
                 Save, Print & Preview.
               </li>
               <li>
-                <strong>Tools:</strong> <strong>Pay</strong> (hourly rate & net total),{' '}
-                <strong>Theme</strong> (Light / Auto / Dark & pen colour), <strong>Copy</strong>{' '}
-                (Monday copy & <strong>Start Next Week +7 days</strong>), <strong>History</strong>{' '}
-                (save, load or repeat weeks).
+                <strong>Tools:</strong> Tap for <strong>Pay</strong>, <strong>Theme</strong>,{' '}
+                <strong>Copy</strong> & <strong>History</strong>; hold for saved{' '}
+                <strong>Work & Sites</strong> lists.
               </li>
               <li>
                 <strong>Zoom:</strong> Pinch with two fingers on the sheet, double-tap any box to

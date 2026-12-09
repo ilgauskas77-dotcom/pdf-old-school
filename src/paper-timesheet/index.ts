@@ -4,6 +4,7 @@ export { PaperAppLockModal, PAPER_APP_PASSCODE } from './PaperAppLockModal';
 export { PaperBottomBar } from './PaperBottomBar';
 export { PaperCheckModal } from './PaperCheckModal';
 export { PaperToolsSheet } from './PaperToolsSheet';
+export { PaperPresetsSheet } from './PaperPresetsSheet';
 export { PaperSignatureDialog } from './PaperSignatureDialog';
 export { PaperPdfPreviewModal } from './PaperPdfPreviewModal';
 export * from './storage';

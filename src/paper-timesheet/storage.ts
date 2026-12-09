@@ -23,6 +23,104 @@ const PAPER_SHEET_KEY = 'spv-paper-app-sheet-v1';
 const PAPER_HISTORY_KEY = 'spv-paper-app-history-v1';
 const PAPER_THEME_KEY = 'spv-paper-app-theme-v1';
 const PAPER_RATE_KEY = 'spv-paper-app-rate-v1';
+const PAPER_WORK_PRESETS_KEY = 'spv-paper-app-work-presets-v1';
+const PAPER_SITE_PRESETS_KEY = 'spv-paper-app-site-presets-v1';
+
+export const DEFAULT_PAPER_WORK_PRESETS: string[] = [
+  'Stripping old roof sheets',
+  'Laying new roof sheets',
+  'Fitting composite roof panels',
+  'Overcladding existing roof',
+  'Fitting insulation & liner sheets',
+  'Replacing damaged roof sheets',
+  'Fitting new rooflights',
+  'Replacing old rooflights',
+  'Fixing ridge & hip caps',
+  'Sealing roof laps & fixings',
+  'Fitting wall cladding sheets',
+  'Stripping old wall cladding',
+  'Fitting composite wall panels',
+  'Fitting flashings & trims',
+  'Fitting corner & barge flashings',
+  'Fitting drip & cill flashings',
+  'Cleaning & clearing gutters',
+  'Relining valley gutters',
+  'Fitting new gutters & downpipes',
+  'Sealing gutter joints & outlets',
+  'Tracing & repairing roof leaks',
+  'Storm damage roof repairs',
+  'Asbestos roof sheet removal',
+  'Liquid waterproofing & coating',
+  'Site setup & safety netting',
+  'Unloading & loading materials',
+  'MEWP / cherry picker work',
+  'Snagging, finishing & site tidy',
+];
+
+export const DEFAULT_PAPER_SITE_PRESETS: string[] = [
+  'Yard / Depot',
+  'Workshop',
+];
+
+function normalisePresetList(raw: unknown, maxLen: number): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim().slice(0, maxLen);
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(trimmed);
+    if (out.length >= 100) break;
+  }
+  return out;
+}
+
+export function loadPaperWorkPresets(): string[] {
+  try {
+    const raw = localStorage.getItem(PAPER_WORK_PRESETS_KEY);
+    if (!raw) return [...DEFAULT_PAPER_WORK_PRESETS];
+    const parsed = normalisePresetList(JSON.parse(raw), 350);
+    return parsed;
+  } catch {
+    return [...DEFAULT_PAPER_WORK_PRESETS];
+  }
+}
+
+export function savePaperWorkPresets(items: string[]): void {
+  try {
+    localStorage.setItem(
+      PAPER_WORK_PRESETS_KEY,
+      JSON.stringify(normalisePresetList(items, 350))
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadPaperSitePresets(): string[] {
+  try {
+    const raw = localStorage.getItem(PAPER_SITE_PRESETS_KEY);
+    if (!raw) return [...DEFAULT_PAPER_SITE_PRESETS];
+    return normalisePresetList(JSON.parse(raw), 180);
+  } catch {
+    return [...DEFAULT_PAPER_SITE_PRESETS];
+  }
+}
+
+export function savePaperSitePresets(items: string[]): void {
+  try {
+    localStorage.setItem(
+      PAPER_SITE_PRESETS_KEY,
+      JSON.stringify(normalisePresetList(items, 180))
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function blankPaperRow(): PaperDayRow {
   return {

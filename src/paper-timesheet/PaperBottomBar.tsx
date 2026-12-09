@@ -27,7 +27,7 @@ import {
 } from './storage';
 import type { PaperSheetData } from './types';
 
-export type BottomMenuId = 'week' | 'clear' | 'pdf' | null;
+export type BottomMenuId = 'week' | 'weekQuick' | 'clear' | 'pdf' | null;
 
 interface PaperBottomBarProps {
   sheet: PaperSheetData;
@@ -43,6 +43,8 @@ interface PaperBottomBarProps {
   onClearAll: () => void;
   toolsOpen: boolean;
   onOpenTools: () => void;
+  presetsOpen?: boolean;
+  onOpenPresets?: () => void;
   zoomPercent: number;
   onToggleZoom: () => void;
   onResetZoom: () => void;
@@ -67,6 +69,8 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
   onClearAll,
   toolsOpen,
   onOpenTools,
+  presetsOpen = false,
+  onOpenPresets,
   zoomPercent,
   onToggleZoom,
   onResetZoom,
@@ -182,13 +186,44 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
         />
       )}
 
-      {/* Upward Thumb Card right above the 5-button bar (compact uniform height across all panels) */}
+      {/* Upward Thumb Card right above the 5-button bar */}
       {activeMenu && (
         <div
           role="dialog"
-          aria-label="Quick controls"
-          className="fixed left-2 right-2 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-50 bottom-[calc(4.35rem+env(safe-area-inset-bottom,0px))] h-[238px] max-h-[calc(100dvh-5.5rem-env(safe-area-inset-bottom,0px))] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
+          aria-label={activeMenu === 'weekQuick' ? 'Quick week switcher' : 'Quick controls'}
+          className={`fixed left-2 right-2 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-50 bottom-[calc(4.35rem+env(safe-area-inset-bottom,0px))] ${
+            activeMenu === 'weekQuick' ? '' : 'h-[238px]'
+          } max-h-[calc(100dvh-5.5rem-env(safe-area-inset-bottom,0px))] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden`}
         >
+          {/* Quick Week Switcher (Hold Week button: back & forth Mondays only) */}
+          {activeMenu === 'weekQuick' && (
+            <div className="p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
+                  Switch Week
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => onSetActiveMenu(null)}
+                  aria-label="Close week switcher"
+                  className="min-h-[32px] min-w-[32px] rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <MondayWeekStepper
+                weekCommencing={sheet.weekCommencing}
+                onSelectMonday={(formatted) =>
+                  onUpdateSheet(
+                    { ...sheet, weekCommencing: formatted },
+                    `W/C set to ${formatted}.`
+                  )
+                }
+                onConfirmCenter={() => onSetActiveMenu(null)}
+              />
+            </div>
+          )}
+
           {/* Card 1: Week & Quick Fill */}
           {activeMenu === 'week' && (
             <div className="flex-1 overflow-y-auto p-3.5 flex flex-col justify-between gap-2.5">
@@ -524,13 +559,16 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
         className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-safe select-none"
       >
         <div className="max-w-xl mx-auto grid grid-cols-5 h-[58px] items-center px-1">
-          {/* 1. Week / Sheet Details */}
+          {/* 1. Week / Sheet Details (Tap) · Quick Week Switch (Hold) */}
           <button
             type="button"
-            title="Week & Details"
-            {...makePressHandlers(() => toggleMenu('week'))}
+            title="Tap: Week & Details · Hold: Quick Week Switch"
+            {...makePressHandlers(
+              () => toggleMenu('week'),
+              () => toggleMenu('weekQuick')
+            )}
             className={`touch-none h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-              activeMenu === 'week'
+              activeMenu === 'week' || activeMenu === 'weekQuick'
                 ? 'text-[#162d4b] dark:text-amber-400 bg-slate-100/80 dark:bg-slate-800/80'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
@@ -617,16 +655,22 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
             </span>
           </button>
 
-          {/* 4. Tools */}
+          {/* 4. Tools (Tap) / Saved Work & Sites (Hold) */}
           <button
             type="button"
-            title="Paper Tools"
-            {...makePressHandlers(() => {
-              onSetActiveMenu(null);
-              onOpenTools();
-            })}
+            title="Tap: Tools · Hold: Saved Work & Sites"
+            {...makePressHandlers(
+              () => {
+                onSetActiveMenu(null);
+                onOpenTools();
+              },
+              () => {
+                onSetActiveMenu(null);
+                onOpenPresets?.();
+              }
+            )}
             className={`touch-none h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-              toolsOpen
+              toolsOpen || presetsOpen
                 ? 'text-[#162d4b] dark:text-amber-400 bg-slate-100/80 dark:bg-slate-800/80'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}

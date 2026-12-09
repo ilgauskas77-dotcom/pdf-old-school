@@ -5,6 +5,7 @@ import { MondayWeekStepper } from './MondayWeekStepper';
 import { PaperBottomBar, type BottomMenuId } from './PaperBottomBar';
 import { PaperCheckModal } from './PaperCheckModal';
 import { PaperPdfPreviewModal } from './PaperPdfPreviewModal';
+import { PaperPresetsSheet } from './PaperPresetsSheet';
 import { PaperSignatureDialog } from './PaperSignatureDialog';
 import { PaperToolsSheet } from './PaperToolsSheet';
 import {
@@ -394,6 +395,12 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
 
   const [activeMenu, setActiveMenu] = useState<BottomMenuId>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const [presetsInitialFocus, setPresetsInitialFocus] = useState<{
+    dayIndex: number;
+    field: keyof PaperDayRow;
+  } | null>(null);
+  const lastFocusedCellRef = useRef<{ dayIndex: number; field: keyof PaperDayRow } | null>(null);
   const [signatureOpen, setSignatureOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -604,6 +611,11 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   );
 
   const handleFieldFocus = () => {
+    typingUndoCapturedRef.current = false;
+  };
+
+  const handleDayFieldFocus = (dayIndex: number, field: keyof PaperDayRow) => {
+    lastFocusedCellRef.current = { dayIndex, field };
     typingUndoCapturedRef.current = false;
   };
 
@@ -1779,7 +1791,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       ariaLabel={`${dayName} start`}
                       maxLength={5}
                       value={row.start}
-                      onFocusEdit={handleFieldFocus}
+                      onFocusEdit={() => handleDayFieldFocus(i, 'start')}
                       onBlurEdit={() => handleTimeBlur(i, 'start')}
                       onChange={(val) => handleTimeChange(i, 'start', val)}
                       boxStyle={{
@@ -1811,7 +1823,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       ariaLabel={`${dayName} finish`}
                       maxLength={5}
                       value={row.finish}
-                      onFocusEdit={handleFieldFocus}
+                      onFocusEdit={() => handleDayFieldFocus(i, 'finish')}
                       onBlurEdit={() => handleTimeBlur(i, 'finish')}
                       onChange={(val) => handleTimeChange(i, 'finish', val)}
                       boxStyle={{
@@ -1843,7 +1855,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       ariaLabel={`${dayName} lodge`}
                       maxLength={10}
                       value={row.lodge}
-                      onFocusEdit={handleFieldFocus}
+                      onFocusEdit={() => handleDayFieldFocus(i, 'lodge')}
                       onBlurEdit={() => {
                         handleFieldBlur();
                         const formatted = formatLodgeOnBlur(row.lodge);
@@ -1913,7 +1925,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       ariaLabel={`${dayName} job number and site`}
                       maxLength={180}
                       value={row.location}
-                      onFocusEdit={handleFieldFocus}
+                      onFocusEdit={() => handleDayFieldFocus(i, 'location')}
                       onBlurEdit={handleFieldBlur}
                       onChange={(val) => updateDayField(i, 'location', val)}
                       boxStyle={{
@@ -1947,7 +1959,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       ariaLabel={`${dayName} morning work`}
                       maxLength={350}
                       value={row.amWork}
-                      onFocusEdit={handleFieldFocus}
+                      onFocusEdit={() => handleDayFieldFocus(i, 'amWork')}
                       onBlurEdit={handleFieldBlur}
                       onChange={(val) => updateDayField(i, 'amWork', val)}
                       boxStyle={{
@@ -1985,7 +1997,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       ariaLabel={`${dayName} afternoon work`}
                       maxLength={350}
                       value={row.pmWork}
-                      onFocusEdit={handleFieldFocus}
+                      onFocusEdit={() => handleDayFieldFocus(i, 'pmWork')}
                       onBlurEdit={handleFieldBlur}
                       onChange={(val) => updateDayField(i, 'pmWork', val)}
                       boxStyle={{
@@ -2137,6 +2149,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         onSetActiveMenu={(menu) => {
           if (menu !== null) {
             setToolsOpen(false);
+            setPresetsOpen(false);
             setCheckOpen(false);
           }
           setActiveMenu(menu);
@@ -2152,21 +2165,33 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         toolsOpen={toolsOpen}
         onOpenTools={() => {
           setCheckOpen(false);
+          setPresetsOpen(false);
           setToolsOpen((v) => !v);
+        }}
+        presetsOpen={presetsOpen}
+        onOpenPresets={() => {
+          setCheckOpen(false);
+          setToolsOpen(false);
+          setPresetsInitialFocus(lastFocusedCellRef.current);
+          setPresetsOpen((v) => !v);
         }}
         zoomPercent={zoomPercent}
         onToggleZoom={() => {
           setCheckOpen(false);
+          setPresetsOpen(false);
           handleToggleZoom();
         }}
         onResetZoom={() => {
           setCheckOpen(false);
+          setPresetsOpen(false);
           handleResetZoom();
         }}
         pdfBusy={pdfBusy}
         missingCount={missingItems.length}
         checkOpen={checkOpen}
         onOpenCheck={() => {
+          setToolsOpen(false);
+          setPresetsOpen(false);
           setShowMissingHighlights(true);
           setCheckOpen((v) => !v);
         }}
@@ -2189,6 +2214,16 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
           );
         }}
         onClose={() => setToolsOpen(false)}
+        onUpdateSheet={commitSheetWithHistory}
+        onToast={showToast}
+      />
+
+      {/* Saved Work & Sites Quick Lists (Hold Tools) */}
+      <PaperPresetsSheet
+        open={presetsOpen}
+        sheet={sheet}
+        initialFocus={presetsInitialFocus}
+        onClose={() => setPresetsOpen(false)}
         onUpdateSheet={commitSheetWithHistory}
         onToast={showToast}
       />
