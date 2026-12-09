@@ -59,11 +59,17 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
               <li>
                 <strong>Fill boxes:</strong> Tap any box on the sheet to type times, site or work
                 (e.g. <span className="font-semibold">730</span> becomes{' '}
-                <span className="font-semibold">07:30</span> and auto-calculates hours).
+                <span className="font-semibold">07:30</span>; hours calculate as{' '}
+                <span className="font-semibold">8.5</span> for half-hours or{' '}
+                <span className="font-semibold">8:50</span> otherwise after 1h break).
               </li>
               <li>
                 <strong>Copy across days:</strong> Hold a filled box briefly (or drag its corner
                 dot) and slide over other days to copy.
+              </li>
+              <li>
+                <strong>Clear a box:</strong> Hold any filled box in place without dragging to
+                clear it (asks for confirmation first).
               </li>
               <li>
                 <strong>Sign & send:</strong> Tap the signature box to sign, then tap{' '}
@@ -98,7 +104,8 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
                 (save, load or repeat weeks).
               </li>
               <li>
-                <strong>Fit 100%:</strong> Zoom in/out, fit sheet to screen, or hold for Full Screen.
+                <strong>Zoom:</strong> Pinch with two fingers on the sheet, double-tap any box to
+                zoom right in/out, or tap <strong>Zoom</strong> (100% ↔ 220%).
               </li>
             </ul>
           </section>

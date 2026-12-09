@@ -25,6 +25,7 @@ import {
   hasAnySheetContent,
   loadPaperHourlyRate,
   loadPaperWeeksHistory,
+  parseHoursToMinutes,
   parseNumericCell,
   savePaperHourlyRate,
   savePaperWeeksHistory,
@@ -183,9 +184,10 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
     onUpdateSheet({ ...sheet, inkColor: color }, `Pen changed to ${color} biro.`);
   };
 
-  const effectiveHours = sheet.totalHours.trim()
-    ? parseNumericCell(sheet.totalHours)
-    : totals.hoursTotal;
+  const manualHoursMins = sheet.totalHours.trim()
+    ? parseHoursToMinutes(sheet.totalHours)
+    : null;
+  const effectiveHours = manualHoursMins !== null ? manualHoursMins / 60 : totals.hoursTotal;
   const effectiveLodge = sheet.totalLodge.trim()
     ? parseNumericCell(sheet.totalLodge)
     : totals.lodgeTotal;

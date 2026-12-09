@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Calendar, Info, Loader2, Lock, LogOut, X } from 'lucide-react';
+import { AlertTriangle, Calendar, Info, Loader2, Lock, LogOut, Trash2, X } from 'lucide-react';
 import { PaperAboutModal } from './PaperAboutModal';
-import { PaperBottomBar, type BottomMenuId, type ZoomMode } from './PaperBottomBar';
+import { PaperBottomBar, type BottomMenuId } from './PaperBottomBar';
 import { PaperCheckModal } from './PaperCheckModal';
 import { PaperPdfPreviewModal } from './PaperPdfPreviewModal';
 import { PaperSignatureDialog } from './PaperSignatureDialog';
@@ -27,6 +27,7 @@ import {
   loadPaperAppSheet,
   loadPaperThemeMode,
   sanitizeDecimal,
+  sanitizeHoursTyping,
   sanitizeTimeTyping,
   savePaperAppSheet,
   savePaperThemeMode,
@@ -57,7 +58,33 @@ interface DragFillState {
   sourceField: keyof PaperDayRow;
   sourceValue: string;
   visitedKeys: string[];
+  startedFromHandle?: boolean;
 }
+
+type ClearCellTarget =
+  | {
+      kind: 'day';
+      dayIndex: number;
+      field: keyof PaperDayRow;
+      label: string;
+      preview: string;
+    }
+  | {
+      kind: 'sheet';
+      field: 'employee' | 'weekCommencing' | 'foreman' | 'signature' | 'totalLodge' | 'totalHours';
+      label: string;
+      preview: string;
+    };
+
+const DAY_FIELD_LABELS: Record<keyof PaperDayRow, string> = {
+  start: 'Start time',
+  finish: 'Finish time',
+  lodge: 'Lodge',
+  hours: 'Hours',
+  location: 'Job No & Site',
+  amWork: 'Morning work',
+  pmWork: 'Afternoon work',
+};
 
 function isWorkField(field: keyof PaperDayRow): boolean {
   return field === 'amWork' || field === 'pmWork';
@@ -102,9 +129,11 @@ interface CenteredPaperTextareaProps {
   isMissing?: boolean;
   isDragSource: boolean;
   isDragTarget: boolean;
+  isHoldClearing?: boolean;
   dragPreviewText: string | null;
   onStartHandleDrag: (e: React.PointerEvent<HTMLButtonElement>) => void;
   onCellPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
+  shouldAllowClickFocus: () => boolean;
 }
 
 const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
@@ -123,9 +152,11 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
   isMissing = false,
   isDragSource,
   isDragTarget,
+  isHoldClearing = false,
   dragPreviewText,
   onStartHandleDrag,
   onCellPointerDown,
+  shouldAllowClickFocus,
 }) => {
   const ref = useRef<HTMLTextAreaElement | null>(null);
 
@@ -142,16 +173,24 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
     <div
       data-paper-cell={cellKey}
       onPointerDown={onCellPointerDown}
-      onClick={() => ref.current?.focus()}
+      onClick={(e) => {
+        if (!shouldAllowClickFocus()) {
+          e.preventDefault();
+          return;
+        }
+        ref.current?.focus();
+      }}
       style={boxStyle}
       className={`group/cell absolute flex items-center cursor-text overflow-hidden focus-within:bg-sky-500/[0.09] focus-within:ring-1 focus-within:ring-inset focus-within:ring-sky-600/45 ${boxClassName} ${
-        isDragSource
-          ? 'ring-2 ring-inset ring-sky-600 bg-sky-500/15'
-          : isDragTarget
-            ? 'ring-2 ring-inset ring-sky-500 bg-sky-500/20'
-            : isMissing
-              ? 'ring-2 ring-inset ring-rose-500/80 bg-rose-500/[0.11]'
-              : ''
+        isHoldClearing
+          ? 'ring-2 ring-inset ring-rose-500 bg-rose-500/15'
+          : isDragSource
+            ? 'ring-2 ring-inset ring-sky-600 bg-sky-500/15'
+            : isDragTarget
+              ? 'ring-2 ring-inset ring-sky-500 bg-sky-500/20'
+              : isMissing
+                ? 'ring-2 ring-inset ring-rose-500/80 bg-rose-500/[0.11]'
+                : ''
       }`}
     >
       {showPreview ? (
@@ -169,7 +208,13 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
           aria-label={ariaLabel}
           maxLength={maxLength}
           value={value}
-          onFocus={onFocusEdit}
+          onFocus={(e) => {
+            if (!shouldAllowClickFocus()) {
+              e.currentTarget.blur();
+              return;
+            }
+            onFocusEdit();
+          }}
           onBlur={onBlurEdit}
           onChange={(e) => onChange(e.target.value)}
           style={textStyle}
@@ -181,6 +226,7 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
         <button
           type="button"
           tabIndex={-1}
+          data-no-doubletap="true"
           aria-label={`Drag to copy ${ariaLabel}`}
           title="Drag across cells to copy"
           onPointerDown={onStartHandleDrag}
@@ -212,7 +258,9 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   const [bgImage, setBgImage] = useState<string | null>(null);
   const [bgError, setBgError] = useState('');
 
-  const [zoomMode, setZoomMode] = useState<ZoomMode>('fit');
+  const [zoomPercent, setZoomPercent] = useState<number>(100);
+  const zoomPercentRef = useRef<number>(100);
+  zoomPercentRef.current = zoomPercent;
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [deskSize, setDeskSize] = useState<{ width: number; height: number } | null>(null);
 
@@ -235,10 +283,45 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   const dragFillRef = useRef<DragFillState | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const holdClearTimerRef = useRef<number | null>(null);
+  const holdClearTargetRef = useRef<ClearCellTarget | null>(null);
+  const [holdClearKey, setHoldClearKey] = useState<string | null>(null);
+  const holdClearKeyRef = useRef<string | null>(null);
+  const [pendingClearTarget, setPendingClearTarget] = useState<ClearCellTarget | null>(null);
+  const suppressClickUntilRef = useRef(0);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const deskRef = useRef<HTMLDivElement | null>(null);
+  const sheetWrapperRef = useRef<HTMLDivElement | null>(null);
   const wcDateInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingScrollAnchorRef = useRef<
+    | { reset: true }
+    | { normX: number; normY: number; screenOffsetX: number; screenOffsetY: number }
+    | null
+  >(null);
+  const pinchStateRef = useRef<{
+    active: boolean;
+    startDist: number;
+    startPercent: number;
+    anchorSheetX: number;
+    anchorSheetY: number;
+    normX: number;
+    normY: number;
+    baseOffsetX: number;
+    baseOffsetY: number;
+    lastMidDeskX: number;
+    lastMidDeskY: number;
+    lastPercent: number;
+  } | null>(null);
+  const tapCandidateRef = useRef<{
+    x: number;
+    y: number;
+    time: number;
+    pointerId: number;
+    pointerType: string;
+    wasFocusedText: boolean;
+  } | null>(null);
+  const lastTapRef = useRef<{ x: number; y: number; time: number } | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -273,19 +356,43 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     };
   }, []);
 
-  // Always start fitted 100% cleanly
+  // Always start fitted 100% cleanly & prevent Safari two-finger gesture viewport zoom
   useEffect(() => {
-    setZoomMode('fit');
+    setZoomPercent(100);
     resetDocZoom();
     deskRef.current?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
 
     const onPageShow = () => {
-      setZoomMode('fit');
+      setZoomPercent(100);
       resetDocZoom();
       deskRef.current?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     };
+    const preventGesture = (e: Event) => {
+      e.preventDefault();
+    };
+    const desk = deskRef.current;
+    const onSelectStart = (e: Event) => {
+      const target = e.target;
+      const isFocusedText =
+        (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) &&
+        document.activeElement === target &&
+        !dragFillRef.current &&
+        !holdClearKeyRef.current &&
+        !pinchStateRef.current?.active;
+      if (!isFocusedText) {
+        e.preventDefault();
+      }
+    };
     window.addEventListener('pageshow', onPageShow);
-    return () => window.removeEventListener('pageshow', onPageShow);
+    document.addEventListener('gesturestart', preventGesture);
+    document.addEventListener('gesturechange', preventGesture);
+    desk?.addEventListener('selectstart', onSelectStart);
+    return () => {
+      window.removeEventListener('pageshow', onPageShow);
+      document.removeEventListener('gesturestart', preventGesture);
+      document.removeEventListener('gesturechange', preventGesture);
+      desk?.removeEventListener('selectstart', onSelectStart);
+    };
   }, []);
 
   // Measure sheet container accurately on resize / fullscreen changes
@@ -312,14 +419,15 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       ro.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [isFullScreen, zoomMode]);
+  }, [isFullScreen, zoomPercent <= 105]);
 
   useEffect(() => {
     const onFsChange = () => {
       if (!document.fullscreenElement) {
         setIsFullScreen((was) => {
           if (was) {
-            setZoomMode('fit');
+            pendingScrollAnchorRef.current = { reset: true };
+            setZoomPercent(100);
             resetDocZoom();
             deskRef.current?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
           }
@@ -464,22 +572,88 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     savePaperAppSheet(nextSheet);
   };
 
-  // Drag-to-copy across cells (even L-shape)
-  const cancelPendingLongPress = () => {
+  const shouldAllowClickFocus = useCallback(() => Date.now() >= suppressClickUntilRef.current, []);
+
+  // Drag-to-copy across cells & hold-to-clear with confirmation
+  const cancelHoldClear = useCallback(() => {
+    if (holdClearTimerRef.current !== null) {
+      window.clearTimeout(holdClearTimerRef.current);
+      holdClearTimerRef.current = null;
+    }
+    holdClearTargetRef.current = null;
+    holdClearKeyRef.current = null;
+    setHoldClearKey(null);
+  }, []);
+
+  const cancelPendingLongPress = useCallback(() => {
     if (longPressTimerRef.current !== null) {
       window.clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
     }
     longPressOriginRef.current = null;
-  };
+  }, []);
 
-  const beginDragFill = (dayIndex: number, field: keyof PaperDayRow, value: string) => {
+  const openClearConfirmation = useCallback(
+    (target: ClearCellTarget) => {
+      cancelPendingLongPress();
+      cancelHoldClear();
+      dragFillRef.current = null;
+      setDragFill(null);
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      window.getSelection()?.removeAllRanges();
+      suppressClickUntilRef.current = Date.now() + 550;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(16);
+      }
+      setPendingClearTarget(target);
+    },
+    [cancelHoldClear, cancelPendingLongPress]
+  );
+
+  const executeClearTarget = useCallback(
+    (target: ClearCellTarget) => {
+      const current = sheetRef.current;
+      if (target.kind === 'day') {
+        const days = current.days.map((row, idx) => {
+          if (idx !== target.dayIndex) return row;
+          const nextRow = { ...row, [target.field]: '' };
+          if (
+            (target.field === 'start' || target.field === 'finish') &&
+            row.hours === calculatePaperDayHours(row.start, row.finish)
+          ) {
+            nextRow.hours = '';
+          }
+          return nextRow;
+        });
+        commitSheetWithHistory({ ...current, days }, `Cleared ${target.label}.`);
+      } else {
+        const next: PaperSheetData =
+          target.field === 'signature'
+            ? { ...current, signature: null }
+            : { ...current, [target.field]: '' };
+        commitSheetWithHistory(next, `Cleared ${target.label}.`);
+      }
+      setPendingClearTarget(null);
+    },
+    [commitSheetWithHistory]
+  );
+
+  const beginDragFill = (
+    dayIndex: number,
+    field: keyof PaperDayRow,
+    value: string,
+    startedFromHandle = true
+  ) => {
     const rawValue = sheetRef.current.days[dayIndex]?.[field] ?? value;
     if (!rawValue.trim()) return;
     cancelPendingLongPress();
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
+    window.getSelection()?.removeAllRanges();
+    suppressClickUntilRef.current = Date.now() + 550;
     const resolvedValue = normalizeCellValue(field, rawValue);
     if (resolvedValue !== rawValue) {
       const currentSheet = sheetRef.current;
@@ -506,6 +680,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       sourceField: field,
       sourceValue: resolvedValue,
       visitedKeys: [sourceKey],
+      startedFromHandle,
     };
     dragFillRef.current = initial;
     setDragFill(initial);
@@ -518,14 +693,73 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     e: React.PointerEvent<HTMLElement>
   ) => {
     const rawValue = sheetRef.current.days[dayIndex]?.[field] ?? value;
-    if (e.button !== 0 || !rawValue.trim() || dragFillRef.current) return;
+    if (e.button !== 0 || !rawValue.trim() || dragFillRef.current || pinchStateRef.current?.active)
+      return;
     cancelPendingLongPress();
-    longPressOriginRef.current = { x: e.clientX, y: e.clientY };
+    cancelHoldClear();
+    const origin = { x: e.clientX, y: e.clientY };
+    longPressOriginRef.current = origin;
+    const target: ClearCellTarget = {
+      kind: 'day',
+      dayIndex,
+      field,
+      label: `${PAPER_DAYS[dayIndex]} · ${DAY_FIELD_LABELS[field]}`,
+      preview: rawValue.trim(),
+    };
     longPressTimerRef.current = window.setTimeout(() => {
       longPressTimerRef.current = null;
-      longPressOriginRef.current = null;
-      beginDragFill(dayIndex, field, sheetRef.current.days[dayIndex]?.[field] ?? rawValue);
-    }, 260);
+      const latestRaw = sheetRef.current.days[dayIndex]?.[field] ?? rawValue;
+      if (!latestRaw.trim()) return;
+      beginDragFill(dayIndex, field, latestRaw, false);
+      holdClearTargetRef.current = { ...target, preview: latestRaw.trim() };
+      holdClearTimerRef.current = window.setTimeout(() => {
+        const active = dragFillRef.current;
+        if (active && active.visitedKeys.length === 1 && holdClearTargetRef.current) {
+          openClearConfirmation(holdClearTargetRef.current);
+        }
+      }, 420);
+    }, 280);
+  };
+
+  const handleSheetFieldLongPressStart = (
+    field: 'employee' | 'weekCommencing' | 'foreman' | 'signature' | 'totalLodge' | 'totalHours',
+    label: string,
+    e: React.PointerEvent<HTMLElement>
+  ) => {
+    if (e.button !== 0 || dragFillRef.current || pinchStateRef.current?.active) return;
+    const cur = sheetRef.current;
+    const raw =
+      field === 'signature' ? (cur.signature ? 'Signed signature' : '') : cur[field];
+    if (!raw.trim()) return;
+
+    cancelPendingLongPress();
+    cancelHoldClear();
+    const origin = { x: e.clientX, y: e.clientY };
+    longPressOriginRef.current = origin;
+    const key = `sheet:${field}`;
+    const target: ClearCellTarget = {
+      kind: 'sheet',
+      field,
+      label,
+      preview: raw.trim(),
+    };
+
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      window.getSelection()?.removeAllRanges();
+      suppressClickUntilRef.current = Date.now() + 550;
+      holdClearKeyRef.current = key;
+      holdClearTargetRef.current = target;
+      setHoldClearKey(key);
+      holdClearTimerRef.current = window.setTimeout(() => {
+        if (holdClearKeyRef.current === key && holdClearTargetRef.current) {
+          openClearConfirmation(holdClearTargetRef.current);
+        }
+      }, 400);
+    }, 280);
   };
 
   useEffect(() => {
@@ -535,6 +769,15 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         const dy = e.clientY - longPressOriginRef.current.y;
         if (Math.hypot(dx, dy) > 8) {
           cancelPendingLongPress();
+        }
+      }
+
+      if (longPressOriginRef.current && holdClearTimerRef.current !== null) {
+        const dx = e.clientX - longPressOriginRef.current.x;
+        const dy = e.clientY - longPressOriginRef.current.y;
+        if (Math.hypot(dx, dy) > 12) {
+          cancelHoldClear();
+          longPressOriginRef.current = null;
         }
       }
 
@@ -554,6 +797,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       if (!canDragCopyTo(active.sourceField, targetField)) return;
 
       if (!active.visitedKeys.includes(cellAttr)) {
+        cancelHoldClear();
         const nextState: DragFillState = {
           ...active,
           visitedKeys: [...active.visitedKeys, cellAttr],
@@ -565,13 +809,46 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
 
     const finishDrag = () => {
       cancelPendingLongPress();
+      const heldNonDayTarget = holdClearKeyRef.current ? holdClearTargetRef.current : null;
       const active = dragFillRef.current;
-      if (!active) return;
+
+      if (!active) {
+        if (heldNonDayTarget) {
+          openClearConfirmation(heldNonDayTarget);
+        } else {
+          cancelHoldClear();
+        }
+        return;
+      }
+
+      const pendingDayTarget = holdClearTargetRef.current;
+      cancelHoldClear();
       dragFillRef.current = null;
       setDragFill(null);
 
       const targets = active.visitedKeys.filter((k) => k !== active.sourceKey);
-      if (!targets.length) return;
+      if (!targets.length) {
+        if (!active.startedFromHandle) {
+          if (pendingDayTarget) {
+            openClearConfirmation(pendingDayTarget);
+          } else {
+            const [sDayStr, sFieldRaw] = active.sourceKey.split(':');
+            const sDay = Number(sDayStr);
+            const sField = sFieldRaw as keyof PaperDayRow;
+            const raw = sheetRef.current.days[sDay]?.[sField] ?? '';
+            if (Number.isInteger(sDay) && raw.trim()) {
+              openClearConfirmation({
+                kind: 'day',
+                dayIndex: sDay,
+                field: sField,
+                label: `${PAPER_DAYS[sDay]} · ${DAY_FIELD_LABELS[sField]}`,
+                preview: raw.trim(),
+              });
+            }
+          }
+        }
+        return;
+      }
 
       const copyValue = normalizeCellValue(active.sourceField, active.sourceValue);
       const [sourceDayStr] = active.sourceKey.split(':');
@@ -616,6 +893,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
 
     const cancelDrag = () => {
       cancelPendingLongPress();
+      cancelHoldClear();
       if (dragFillRef.current) {
         dragFillRef.current = null;
         setDragFill(null);
@@ -627,58 +905,264 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     window.addEventListener('pointercancel', cancelDrag);
     return () => {
       cancelPendingLongPress();
+      cancelHoldClear();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', finishDrag);
       window.removeEventListener('pointercancel', cancelDrag);
     };
-  }, [commitSheetWithHistory]);
+  }, [cancelHoldClear, cancelPendingLongPress, commitSheetWithHistory, openClearConfirmation]);
 
   useEffect(() => {
-    if (!dragFill) return;
+    if (!dragFill && !holdClearKey) return;
     const prevUserSelect = document.body.style.userSelect;
     document.body.style.userSelect = 'none';
     const preventTouchScroll = (e: TouchEvent) => {
-      if (dragFillRef.current) e.preventDefault();
+      if (dragFillRef.current || holdClearKeyRef.current) e.preventDefault();
     };
     window.addEventListener('touchmove', preventTouchScroll, { passive: false });
     return () => {
       document.body.style.userSelect = prevUserSelect;
       window.removeEventListener('touchmove', preventTouchScroll);
     };
-  }, [Boolean(dragFill)]);
+  }, [Boolean(dragFill), Boolean(holdClearKey)]);
 
-  const toggleFullScreen = () => {
-    const next = !isFullScreen;
-    setZoomMode('fit');
-    setIsFullScreen(next);
-    resetDocZoom();
-    deskRef.current?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-    try {
-      if (next) {
-        const el = rootRef.current;
-        if (el?.requestFullscreen && document.fullscreenEnabled) {
-          Promise.resolve(el.requestFullscreen()).catch(() => {});
-        }
-      } else if (document.fullscreenElement && document.exitFullscreen) {
-        Promise.resolve(document.exitFullscreen()).catch(() => {});
+  useEffect(() => {
+    if (!pendingClearTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPendingClearTarget(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingClearTarget]);
+
+  // Smooth 2-finger pinch-to-zoom ONLY on the paper sheet (bottom bar stays completely steady)
+  useEffect(() => {
+    const desk = deskRef.current;
+    if (!desk) return;
+
+    const finishPinch = () => {
+      const p = pinchStateRef.current;
+      if (!p || !p.active) return;
+      pinchStateRef.current = null;
+      const sheetEl = sheetWrapperRef.current;
+      if (sheetEl) {
+        sheetEl.style.transform = '';
+        sheetEl.style.transformOrigin = '';
+        sheetEl.style.willChange = '';
       }
-    } catch {
-      // Inline fullscreen overlay works automatically
+      const finalPercent = p.lastPercent < 108 ? 100 : Math.round(p.lastPercent);
+      if (finalPercent === 100) {
+        pendingScrollAnchorRef.current = { reset: true };
+      } else {
+        pendingScrollAnchorRef.current = {
+          normX: p.normX,
+          normY: p.normY,
+          screenOffsetX: p.lastMidDeskX,
+          screenOffsetY: p.lastMidDeskY,
+        };
+      }
+      suppressClickUntilRef.current = Date.now() + 280;
+      setZoomPercent(finalPercent);
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      const sheetEl = sheetWrapperRef.current;
+      if (!sheetEl) return;
+      e.preventDefault();
+
+      cancelPendingLongPress();
+      cancelHoldClear();
+      dragFillRef.current = null;
+      setDragFill(null);
+      tapCandidateRef.current = null;
+      lastTapRef.current = null;
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      window.getSelection()?.removeAllRanges();
+
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      const dist = Math.max(12, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+      const midX = (t0.clientX + t1.clientX) / 2;
+      const midY = (t0.clientY + t1.clientY) / 2;
+      const deskRect = desk.getBoundingClientRect();
+      const sheetRect = sheetEl.getBoundingClientRect();
+      const anchorSheetX = midX - sheetRect.left;
+      const anchorSheetY = midY - sheetRect.top;
+      const startPercent = zoomPercentRef.current;
+
+      pinchStateRef.current = {
+        active: true,
+        startDist: dist,
+        startPercent,
+        anchorSheetX,
+        anchorSheetY,
+        normX: Math.min(1, Math.max(0, anchorSheetX / Math.max(1, sheetRect.width))),
+        normY: Math.min(1, Math.max(0, anchorSheetY / Math.max(1, sheetRect.height))),
+        baseOffsetX: sheetRect.left - deskRect.left,
+        baseOffsetY: sheetRect.top - deskRect.top,
+        lastMidDeskX: midX - deskRect.left,
+        lastMidDeskY: midY - deskRect.top,
+        lastPercent: startPercent,
+      };
+      sheetEl.style.willChange = 'transform';
+      sheetEl.style.transformOrigin = '0 0';
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      const p = pinchStateRef.current;
+      if (!p || !p.active || e.touches.length < 2) return;
+      const sheetEl = sheetWrapperRef.current;
+      if (!sheetEl) return;
+      e.preventDefault();
+
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+      const deskRect = desk.getBoundingClientRect();
+      const curMidDeskX = (t0.clientX + t1.clientX) / 2 - deskRect.left;
+      const curMidDeskY = (t0.clientY + t1.clientY) / 2 - deskRect.top;
+      const clampedPercent = Math.min(400, Math.max(100, p.startPercent * (dist / p.startDist)));
+      const ratio = clampedPercent / p.startPercent;
+      const tx = curMidDeskX - p.baseOffsetX - p.anchorSheetX * ratio;
+      const ty = curMidDeskY - p.baseOffsetY - p.anchorSheetY * ratio;
+
+      sheetEl.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${ratio})`;
+      p.lastMidDeskX = curMidDeskX;
+      p.lastMidDeskY = curMidDeskY;
+      p.lastPercent = clampedPercent;
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (pinchStateRef.current?.active && e.touches.length < 2) {
+        finishPinch();
+      }
+    };
+
+    desk.addEventListener('touchstart', onTouchStart, { passive: false });
+    desk.addEventListener('touchmove', onTouchMove, { passive: false });
+    desk.addEventListener('touchend', onTouchEnd);
+    desk.addEventListener('touchcancel', finishPinch);
+    return () => {
+      desk.removeEventListener('touchstart', onTouchStart);
+      desk.removeEventListener('touchmove', onTouchMove);
+      desk.removeEventListener('touchend', onTouchEnd);
+      desk.removeEventListener('touchcancel', finishPinch);
+    };
+  }, [cancelHoldClear, cancelPendingLongPress]);
+
+  const handleToggleZoom = () => {
+    const desk = deskRef.current;
+    resetDocZoom();
+    if (zoomPercentRef.current > 105) {
+      pendingScrollAnchorRef.current = { reset: true };
+      setZoomPercent(100);
+      return;
+    }
+    pendingScrollAnchorRef.current = {
+      normX: 0.36,
+      normY: 0.34,
+      screenOffsetX: (desk?.clientWidth ?? 360) / 2,
+      screenOffsetY: (desk?.clientHeight ?? 520) / 2,
+    };
+    setZoomPercent(220);
+  };
+
+  const handleResetZoom = () => {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      Promise.resolve(document.exitFullscreen()).catch(() => {});
+    }
+    setIsFullScreen(false);
+    pendingScrollAnchorRef.current = { reset: true };
+    setZoomPercent(100);
+    resetDocZoom();
+  };
+
+  const handleDeskPointerDownCapture = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (pinchStateRef.current?.active || e.button !== 0) {
+      tapCandidateRef.current = null;
+      return;
+    }
+    const targetEl = e.target as HTMLElement | null;
+    if (targetEl?.closest('[data-no-doubletap="true"]')) {
+      tapCandidateRef.current = null;
+      return;
+    }
+    const isTextInput =
+      targetEl instanceof HTMLInputElement || targetEl instanceof HTMLTextAreaElement;
+    tapCandidateRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      time: Date.now(),
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
+      wasFocusedText: Boolean(isTextInput && document.activeElement === targetEl),
+    };
+  };
+
+  const handleDeskPointerMoveCapture = (e: React.PointerEvent<HTMLDivElement>) => {
+    const cand = tapCandidateRef.current;
+    if (!cand || cand.pointerId !== e.pointerId) return;
+    if (Math.hypot(e.clientX - cand.x, e.clientY - cand.y) > 12) {
+      tapCandidateRef.current = null;
     }
   };
 
-  const resetView = () => {
-    setZoomMode('fit');
-    resetDocZoom();
-    deskRef.current?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  };
+  const handleDeskPointerUpCapture = (e: React.PointerEvent<HTMLDivElement>) => {
+    const cand = tapCandidateRef.current;
+    tapCandidateRef.current = null;
+    if (!cand || cand.pointerId !== e.pointerId) return;
+    const now = Date.now();
+    if (
+      now - cand.time > 260 ||
+      dragFillRef.current ||
+      holdClearKeyRef.current ||
+      pinchStateRef.current?.active ||
+      pendingClearTarget
+    ) {
+      return;
+    }
+    if (cand.pointerType === 'mouse' && cand.wasFocusedText) {
+      return;
+    }
 
-  const handleStepZoom = (deltaPct: number) => {
-    setZoomMode((curr) => {
-      const base = curr === 'fit' ? 100 : curr;
-      const next = Math.min(260, Math.max(100, base + deltaPct));
-      return next <= 105 ? 'fit' : next;
-    });
+    const prevTap = lastTapRef.current;
+    if (
+      prevTap &&
+      now - prevTap.time <= 300 &&
+      Math.hypot(e.clientX - prevTap.x, e.clientY - prevTap.y) <= 32
+    ) {
+      lastTapRef.current = null;
+      suppressClickUntilRef.current = now + 380;
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      window.getSelection()?.removeAllRanges();
+      resetDocZoom();
+
+      const sheetEl = sheetWrapperRef.current;
+      const desk = deskRef.current;
+      if (!sheetEl || !desk) return;
+      if (zoomPercentRef.current > 105) {
+        pendingScrollAnchorRef.current = { reset: true };
+        setZoomPercent(100);
+      } else {
+        const rect = sheetEl.getBoundingClientRect();
+        const normX = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
+        const normY = Math.min(1, Math.max(0, (e.clientY - rect.top) / Math.max(1, rect.height)));
+        pendingScrollAnchorRef.current = {
+          normX,
+          normY,
+          screenOffsetX: desk.clientWidth / 2,
+          screenOffsetY: desk.clientHeight / 2,
+        };
+        setZoomPercent(220);
+      }
+    } else {
+      lastTapRef.current = { x: e.clientX, y: e.clientY, time: now };
+    }
   };
 
   const handlePdfAction = async (action: 'send' | 'save' | 'print' | 'preview') => {
@@ -760,17 +1244,32 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     return { width, height };
   }, [deskSize]);
 
-  const effectiveScalePct = zoomMode === 'fit' ? 100 : zoomMode;
-
   const activeSheetSize = useMemo(() => {
     const baseW = fittedDimensions?.width ?? 360;
     const baseH = fittedDimensions?.height ?? Math.floor(360 * (PDF_H / PDF_W));
-    if (zoomMode === 'fit') {
+    if (zoomPercent <= 105) {
       return { width: baseW, height: baseH };
     }
-    const targetW = Math.max(baseW, Math.round((baseW * zoomMode) / 100));
+    const targetW = Math.max(baseW, Math.round((baseW * zoomPercent) / 100));
     return { width: targetW, height: Math.round(targetW * (PDF_H / PDF_W)) };
-  }, [fittedDimensions, zoomMode]);
+  }, [fittedDimensions, zoomPercent]);
+
+  useLayoutEffect(() => {
+    const anchor = pendingScrollAnchorRef.current;
+    if (!anchor) return;
+    pendingScrollAnchorRef.current = null;
+    const desk = deskRef.current;
+    const sheetEl = sheetWrapperRef.current;
+    if (!desk || !sheetEl) return;
+    if ('reset' in anchor) {
+      desk.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      return;
+    }
+    const targetSheetX = sheetEl.offsetLeft + anchor.normX * sheetEl.offsetWidth;
+    const targetSheetY = sheetEl.offsetTop + anchor.normY * sheetEl.offsetHeight;
+    desk.scrollLeft = Math.max(0, Math.round(targetSheetX - anchor.screenOffsetX));
+    desk.scrollTop = Math.max(0, Math.round(targetSheetY - anchor.screenOffsetY));
+  }, [activeSheetSize.width, activeSheetSize.height, zoomPercent]);
 
   const activeSheetWidth = activeSheetSize.width;
   const baseFontPx = Math.max(5.5, Number(((activeSheetWidth / PDF_W) * 8.6).toFixed(2)));
@@ -802,8 +1301,8 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       ref={rootRef}
       className={
         !embedded || isFullScreen
-          ? 'fixed inset-0 z-50 flex flex-col bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden'
-          : 'flex-1 flex flex-col min-h-0 bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden'
+          ? 'fixed inset-0 z-50 flex flex-col bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden select-none paper-no-select'
+          : 'flex-1 flex flex-col min-h-0 bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden select-none paper-no-select'
       }
     >
       {/* Ultra-slim Header (standalone mode only, hidden when embedded or in Full Screen) */}
@@ -858,8 +1357,22 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       {/* A4 Paper Workspace (padded cleanly above the 5-button bottom bar) */}
       <div
         ref={deskRef}
-        className={`flex-1 min-h-0 p-2 sm:p-4 mb-[calc(58px+env(safe-area-inset-bottom,0px))] ${
-          zoomMode === 'fit'
+        onPointerDownCapture={handleDeskPointerDownCapture}
+        onPointerMoveCapture={handleDeskPointerMoveCapture}
+        onPointerUpCapture={handleDeskPointerUpCapture}
+        onContextMenu={(e) => {
+          const el = e.target;
+          const isFocusedTextField =
+            (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) &&
+            document.activeElement === el &&
+            !dragFillRef.current &&
+            !holdClearKeyRef.current;
+          if (!isFocusedTextField) {
+            e.preventDefault();
+          }
+        }}
+        className={`relative flex-1 min-h-0 p-2 sm:p-4 mb-[calc(58px+env(safe-area-inset-bottom,0px))] select-none paper-no-select ${
+          zoomPercent <= 105
             ? 'overflow-hidden flex items-center justify-center'
             : 'overflow-auto'
         }`}
@@ -870,7 +1383,8 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
           </div>
         ) : (
           <div
-            className="relative mx-auto bg-[#fdfcf8] shadow-xl border border-slate-300 rounded-[2px] overflow-hidden shrink-0"
+            ref={sheetWrapperRef}
+            className="relative mx-auto bg-[#fdfcf8] shadow-xl border border-slate-300 rounded-[2px] overflow-hidden shrink-0 select-none paper-no-select"
             style={{
               width: `${activeSheetSize.width}px`,
               height: `${activeSheetSize.height}px`,
@@ -880,6 +1394,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
               <img
                 src={bgImage}
                 alt="SPV Paper Timesheet"
+                draggable={false}
                 className="absolute inset-0 w-full h-full object-fill pointer-events-none select-none"
               />
             ) : (
@@ -889,20 +1404,31 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
               </div>
             )}
 
-            {/* Floating Drag-to-Copy Banner */}
+            {/* Floating Drag-to-Copy / Hold-to-Clear Banner */}
             {dragFill && (
               <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-sky-700 text-white text-[11px] font-bold shadow-md whitespace-nowrap">
                 {dragFill.visitedKeys.length > 1
                   ? `Copying to ${dragFill.visitedKeys.length - 1} ${
                       dragFill.visitedKeys.length - 1 === 1 ? 'cell' : 'cells'
                     }…`
-                  : 'Drag across cells to copy…'}
+                  : dragFill.startedFromHandle
+                    ? 'Drag across cells to copy…'
+                    : 'Drag to copy · Hold or release to clear'}
+              </div>
+            )}
+
+            {holdClearKey && !dragFill && (
+              <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-rose-600 text-white text-[11px] font-bold shadow-md whitespace-nowrap">
+                Clear cell…
               </div>
             )}
 
             {/* Floating Missing-Fields Highlight Banner */}
             {showMissingHighlights && missingItems.length > 0 && (
-              <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-full bg-rose-600 text-white px-3 py-1 text-[11px] font-bold shadow-md whitespace-nowrap">
+              <div
+                data-no-doubletap="true"
+                className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-full bg-rose-600 text-white px-3 py-1 text-[11px] font-bold shadow-md whitespace-nowrap"
+              >
                 <button
                   type="button"
                   onClick={() => setCheckOpen(true)}
@@ -933,7 +1459,16 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                 aria-label="Employee name"
                 maxLength={80}
                 value={sheet.employee}
-                onFocus={handleFieldFocus}
+                onPointerDown={(e) =>
+                  handleSheetFieldLongPressStart('employee', 'Employee name', e)
+                }
+                onFocus={(e) => {
+                  if (!shouldAllowClickFocus()) {
+                    e.currentTarget.blur();
+                    return;
+                  }
+                  handleFieldFocus();
+                }}
                 onBlur={handleFieldBlur}
                 onChange={(e) => commitTypingChange({ ...sheet, employee: e.target.value })}
                 placeholder="Full name"
@@ -945,7 +1480,11 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   height: pctH(20),
                 }}
                 className={`absolute px-1.5 font-semibold tracking-tight ${placeholderInkClass} ${cellHighlightClass} ${
-                  isCellHighlightedMissing('basics:employee') ? missingCellClass : ''
+                  holdClearKey === 'sheet:employee'
+                    ? 'ring-2 ring-inset ring-rose-500 bg-rose-500/15'
+                    : isCellHighlightedMissing('basics:employee')
+                      ? missingCellClass
+                      : ''
                 }`}
               />
 
@@ -958,7 +1497,11 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   height: pctH(20),
                 }}
                 className={`absolute flex items-center ${
-                  isCellHighlightedMissing('basics:week') ? missingCellClass : ''
+                  holdClearKey === 'sheet:weekCommencing'
+                    ? 'ring-2 ring-inset ring-rose-500 bg-rose-500/15'
+                    : isCellHighlightedMissing('basics:week')
+                      ? missingCellClass
+                      : ''
                 }`}
               >
                 <input
@@ -967,7 +1510,16 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   aria-label="Week commencing"
                   maxLength={40}
                   value={sheet.weekCommencing}
-                  onFocus={handleFieldFocus}
+                  onPointerDown={(e) =>
+                    handleSheetFieldLongPressStart('weekCommencing', 'Week commencing', e)
+                  }
+                  onFocus={(e) => {
+                    if (!shouldAllowClickFocus()) {
+                      e.currentTarget.blur();
+                      return;
+                    }
+                    handleFieldFocus();
+                  }}
                   onBlur={handleFieldBlur}
                   onChange={(e) =>
                     commitTypingChange({ ...sheet, weekCommencing: e.target.value })
@@ -993,6 +1545,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                 />
                 <button
                   type="button"
+                  data-no-doubletap="true"
                   title="Pick date from calendar"
                   aria-label="Pick week commencing date"
                   onClick={() => {
@@ -1014,7 +1567,16 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                 aria-label="Foreman name"
                 maxLength={80}
                 value={sheet.foreman}
-                onFocus={handleFieldFocus}
+                onPointerDown={(e) =>
+                  handleSheetFieldLongPressStart('foreman', 'Foreman name', e)
+                }
+                onFocus={(e) => {
+                  if (!shouldAllowClickFocus()) {
+                    e.currentTarget.blur();
+                    return;
+                  }
+                  handleFieldFocus();
+                }}
                 onBlur={handleFieldBlur}
                 onChange={(e) => commitTypingChange({ ...sheet, foreman: e.target.value })}
                 placeholder="Foreman name"
@@ -1026,7 +1588,11 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   height: pctH(20),
                 }}
                 className={`absolute px-1.5 font-semibold tracking-tight ${placeholderInkClass} ${cellHighlightClass} ${
-                  isCellHighlightedMissing('basics:foreman') ? missingCellClass : ''
+                  holdClearKey === 'sheet:foreman'
+                    ? 'ring-2 ring-inset ring-rose-500 bg-rose-500/15'
+                    : isCellHighlightedMissing('basics:foreman')
+                      ? missingCellClass
+                      : ''
                 }`}
               />
 
@@ -1035,7 +1601,16 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                 type="button"
                 data-paper-focus="signature"
                 aria-label="Foreman signature"
-                onClick={() => setSignatureOpen(true)}
+                onPointerDown={(e) =>
+                  handleSheetFieldLongPressStart('signature', 'Foreman signature', e)
+                }
+                onClick={(e) => {
+                  if (!shouldAllowClickFocus()) {
+                    e.preventDefault();
+                    return;
+                  }
+                  setSignatureOpen(true);
+                }}
                 style={{
                   ...inkStyle,
                   left: pctX(382),
@@ -1044,14 +1619,19 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   height: pctH(25),
                 }}
                 className={`absolute px-1.5 flex items-center justify-center cursor-pointer ${cellHighlightClass} ${
-                  isCellHighlightedMissing('signature') ? missingCellClass : ''
+                  holdClearKey === 'sheet:signature'
+                    ? 'ring-2 ring-inset ring-rose-500 bg-rose-500/15'
+                    : isCellHighlightedMissing('signature')
+                      ? missingCellClass
+                      : ''
                 }`}
               >
                 {sheet.signature ? (
                   <img
                     src={sheet.signature}
                     alt="Foreman signature"
-                    className="w-full h-full object-contain pointer-events-none"
+                    draggable={false}
+                    className="w-full h-full object-contain pointer-events-none select-none"
                   />
                 ) : (
                   <span className="font-medium italic opacity-45">Tap to sign</span>
@@ -1127,7 +1707,13 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         aria-label={`${dayName} start`}
                         maxLength={5}
                         value={row.start}
-                        onFocus={handleFieldFocus}
+                        onFocus={(e) => {
+                          if (!shouldAllowClickFocus()) {
+                            e.currentTarget.blur();
+                            return;
+                          }
+                          handleFieldFocus();
+                        }}
                         onChange={(e) => handleTimeChange(i, 'start', e.target.value)}
                         onBlur={() => handleTimeBlur(i, 'start')}
                         onKeyDown={(e) => {
@@ -1140,6 +1726,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         <button
                           type="button"
                           tabIndex={-1}
+                          data-no-doubletap="true"
                           aria-label={`Drag to copy ${dayName} start`}
                           onPointerDown={(e) => {
                             e.stopPropagation();
@@ -1183,7 +1770,13 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         aria-label={`${dayName} finish`}
                         maxLength={5}
                         value={row.finish}
-                        onFocus={handleFieldFocus}
+                        onFocus={(e) => {
+                          if (!shouldAllowClickFocus()) {
+                            e.currentTarget.blur();
+                            return;
+                          }
+                          handleFieldFocus();
+                        }}
                         onChange={(e) => handleTimeChange(i, 'finish', e.target.value)}
                         onBlur={() => handleTimeBlur(i, 'finish')}
                         onKeyDown={(e) => {
@@ -1196,6 +1789,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         <button
                           type="button"
                           tabIndex={-1}
+                          data-no-doubletap="true"
                           aria-label={`Drag to copy ${dayName} finish`}
                           onPointerDown={(e) => {
                             e.stopPropagation();
@@ -1237,7 +1831,13 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         aria-label={`${dayName} lodge`}
                         maxLength={8}
                         value={row.lodge}
-                        onFocus={handleFieldFocus}
+                        onFocus={(e) => {
+                          if (!shouldAllowClickFocus()) {
+                            e.currentTarget.blur();
+                            return;
+                          }
+                          handleFieldFocus();
+                        }}
                         onBlur={handleFieldBlur}
                         onChange={(e) => updateDayField(i, 'lodge', sanitizeDecimal(e.target.value))}
                         style={inkStyle}
@@ -1247,6 +1847,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         <button
                           type="button"
                           tabIndex={-1}
+                          data-no-doubletap="true"
                           aria-label={`Drag to copy ${dayName} lodge`}
                           onPointerDown={(e) => {
                             e.stopPropagation();
@@ -1283,16 +1884,22 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       <input
                         type="text"
                         data-paper-focus={`day:${i}:hours`}
-                        inputMode="decimal"
+                        inputMode="text"
                         autoComplete="off"
                         autoCorrect="off"
                         spellCheck={false}
                         aria-label={`${dayName} hours`}
                         maxLength={8}
                         value={row.hours}
-                        onFocus={handleFieldFocus}
+                        onFocus={(e) => {
+                          if (!shouldAllowClickFocus()) {
+                            e.currentTarget.blur();
+                            return;
+                          }
+                          handleFieldFocus();
+                        }}
                         onBlur={handleFieldBlur}
-                        onChange={(e) => updateDayField(i, 'hours', sanitizeDecimal(e.target.value))}
+                        onChange={(e) => updateDayField(i, 'hours', sanitizeHoursTyping(e.target.value))}
                         style={inkStyle}
                         className={`w-full h-full px-1 text-center tabular-nums font-bold ${cellHighlightClass}`}
                       />
@@ -1300,6 +1907,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         <button
                           type="button"
                           tabIndex={-1}
+                          data-no-doubletap="true"
                           aria-label={`Drag to copy ${dayName} hours`}
                           onPointerDown={(e) => {
                             e.stopPropagation();
@@ -1348,6 +1956,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       onCellPointerDown={(e) =>
                         handleCellLongPressStart(i, 'location', row.location, e)
                       }
+                      shouldAllowClickFocus={shouldAllowClickFocus}
                     />
 
                     {/* Morning Work (07:00-13:00) */}
@@ -1385,6 +1994,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       onCellPointerDown={(e) =>
                         handleCellLongPressStart(i, 'amWork', row.amWork, e)
                       }
+                      shouldAllowClickFocus={shouldAllowClickFocus}
                     />
 
                     {/* Afternoon Work (13:00-19:00) */}
@@ -1422,6 +2032,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       onCellPointerDown={(e) =>
                         handleCellLongPressStart(i, 'pmWork', row.pmWork, e)
                       }
+                      shouldAllowClickFocus={shouldAllowClickFocus}
                     />
                   </React.Fragment>
                 );
@@ -1437,7 +2048,16 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                 aria-label="Total lodge"
                 maxLength={10}
                 value={sheet.totalLodge}
-                onFocus={handleFieldFocus}
+                onPointerDown={(e) =>
+                  handleSheetFieldLongPressStart('totalLodge', 'Total lodge override', e)
+                }
+                onFocus={(e) => {
+                  if (!shouldAllowClickFocus()) {
+                    e.currentTarget.blur();
+                    return;
+                  }
+                  handleFieldFocus();
+                }}
                 onBlur={handleFieldBlur}
                 onChange={(e) =>
                   commitTypingChange({
@@ -1457,23 +2077,36 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   sheet.inkColor === 'blue'
                     ? 'placeholder:text-[#173b8f]/85'
                     : 'placeholder:text-zinc-900/85'
-                } ${cellHighlightClass}`}
+                } ${cellHighlightClass} ${
+                  holdClearKey === 'sheet:totalLodge'
+                    ? 'ring-2 ring-inset ring-rose-500 bg-rose-500/15'
+                    : ''
+                }`}
               />
               <input
                 type="text"
-                inputMode="decimal"
+                inputMode="text"
                 autoComplete="off"
                 autoCorrect="off"
                 spellCheck={false}
                 aria-label="Total hours"
                 maxLength={10}
                 value={sheet.totalHours}
-                onFocus={handleFieldFocus}
+                onPointerDown={(e) =>
+                  handleSheetFieldLongPressStart('totalHours', 'Total hours override', e)
+                }
+                onFocus={(e) => {
+                  if (!shouldAllowClickFocus()) {
+                    e.currentTarget.blur();
+                    return;
+                  }
+                  handleFieldFocus();
+                }}
                 onBlur={handleFieldBlur}
                 onChange={(e) =>
                   commitTypingChange({
                     ...sheet,
-                    totalHours: sanitizeDecimal(e.target.value),
+                    totalHours: sanitizeHoursTyping(e.target.value),
                   })
                 }
                 placeholder={totals.autoHours}
@@ -1488,7 +2121,11 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   sheet.inkColor === 'blue'
                     ? 'placeholder:text-[#173b8f]/85'
                     : 'placeholder:text-zinc-900/85'
-                } ${cellHighlightClass}`}
+                } ${cellHighlightClass} ${
+                  holdClearKey === 'sheet:totalHours'
+                    ? 'ring-2 ring-inset ring-rose-500 bg-rose-500/15'
+                    : ''
+                }`}
               />
             </div>
           </div>
@@ -1524,13 +2161,9 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         onClearAll={handleClearAll}
         toolsOpen={toolsOpen}
         onOpenTools={() => setToolsOpen((v) => !v)}
-        zoomMode={zoomMode}
-        effectiveScalePct={effectiveScalePct}
-        isFullScreen={isFullScreen}
-        onSelectZoom={setZoomMode}
-        onStepZoom={handleStepZoom}
-        onToggleFullScreen={toggleFullScreen}
-        onResetView={resetView}
+        zoomPercent={zoomPercent}
+        onToggleZoom={handleToggleZoom}
+        onResetZoom={handleResetZoom}
         pdfBusy={pdfBusy}
         missingCount={missingItems.length}
         onOpenCheck={() => {
@@ -1595,6 +2228,57 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         onSave={() => handlePdfAction('save')}
         onPrint={() => handlePdfAction('print')}
       />
+
+      {/* Clear Single Cell Confirmation Dialog */}
+      {pendingClearTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm clear cell"
+          className="fixed inset-0 z-[72] flex items-end sm:items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPendingClearTarget(null);
+          }}
+        >
+          <div className="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-4 space-y-3">
+            <div className="flex items-start gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+                <Trash2 className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
+                  Clear cell?
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  {pendingClearTarget.label}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 break-words max-h-20 overflow-y-auto">
+              {pendingClearTarget.preview}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingClearTarget(null)}
+                className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => executeClearTarget(pendingClearTarget)}
+                className="min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Clear
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Quick Guide & Phone Install Info Modal */}
       <PaperAboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />

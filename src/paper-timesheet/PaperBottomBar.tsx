@@ -6,22 +6,17 @@ import {
   CheckCircle2,
   Download,
   Eraser,
-  Expand,
   Eye,
-  Maximize2,
   Minimize2,
-  Minus,
   PenTool,
-  Plus,
   Printer,
   Redo2,
-  RotateCcw,
   Share2,
-  Shrink,
   Trash2,
   Undo2,
   Wrench,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import {
   calculatePaperDayHours,
@@ -30,9 +25,7 @@ import {
 } from './storage';
 import type { PaperSheetData } from './types';
 
-export type BottomMenuId = 'week' | 'clear' | 'view' | 'pdf' | null;
-
-export type ZoomMode = 'fit' | number;
+export type BottomMenuId = 'week' | 'clear' | 'pdf' | null;
 
 interface PaperBottomBarProps {
   sheet: PaperSheetData;
@@ -48,13 +41,9 @@ interface PaperBottomBarProps {
   onClearAll: () => void;
   toolsOpen: boolean;
   onOpenTools: () => void;
-  zoomMode: ZoomMode;
-  effectiveScalePct: number;
-  isFullScreen: boolean;
-  onSelectZoom: (mode: ZoomMode) => void;
-  onStepZoom: (deltaPct: number) => void;
-  onToggleFullScreen: () => void;
-  onResetView: () => void;
+  zoomPercent: number;
+  onToggleZoom: () => void;
+  onResetZoom: () => void;
   pdfBusy: boolean;
   missingCount: number;
   onOpenCheck: () => void;
@@ -75,13 +64,9 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
   onClearAll,
   toolsOpen,
   onOpenTools,
-  zoomMode,
-  effectiveScalePct,
-  isFullScreen,
-  onSelectZoom,
-  onStepZoom,
-  onToggleFullScreen,
-  onResetView,
+  zoomPercent,
+  onToggleZoom,
+  onResetZoom,
   pdfBusy,
   missingCount,
   onOpenCheck,
@@ -175,7 +160,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
     onUpdateSheet({ ...sheet, weekCommencing: formatted }, `W/C set to ${formatted}.`);
   };
 
-  const isFit = zoomMode === 'fit';
+  const isFit = zoomPercent <= 105;
 
   return (
     <>
@@ -416,114 +401,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
             </div>
           )}
 
-          {/* Card 3: Zoom, Fit 100% & Full Screen */}
-          {activeMenu === 'view' && (
-            <div className="flex-1 overflow-y-auto p-3.5 flex flex-col justify-between gap-2.5">
-              <div className="flex items-center justify-between shrink-0">
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
-                    Zoom & Screen
-                  </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Current scale · <span className="tabular-nums font-bold">{effectiveScalePct}%</span>
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onSetActiveMenu(null)}
-                  aria-label="Close zoom card"
-                  className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-4 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectZoom('fit');
-                    onSetActiveMenu(null);
-                  }}
-                  className={`min-h-[42px] px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
-                    isFit
-                      ? 'border-sky-500 bg-sky-50 text-sky-900 dark:bg-sky-950/50 dark:text-sky-200'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                  }`}
-                >
-                  <Minimize2 className="w-3.5 h-3.5" />
-                  Fit 100%
-                </button>
-                {[135, 175, 220].map((pct) => (
-                  <button
-                    key={pct}
-                    type="button"
-                    onClick={() => onSelectZoom(pct)}
-                    className={`min-h-[42px] px-2 rounded-xl border text-xs font-bold tabular-nums cursor-pointer ${
-                      zoomMode === pct
-                        ? 'border-sky-500 bg-sky-50 text-sky-900 dark:bg-sky-950/50 dark:text-sky-200'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                    }`}
-                  >
-                    {pct}%
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-4 gap-2 items-center">
-                <button
-                  type="button"
-                  onClick={() => onStepZoom(-20)}
-                  aria-label="Zoom out"
-                  className="min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 flex items-center justify-center cursor-pointer"
-                >
-                  <Minus className="w-4 h-4" />
-                </button>
-                <div className="col-span-2 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-center text-xs font-extrabold tabular-nums">
-                  {isFit ? `Fit (${effectiveScalePct}%)` : `${effectiveScalePct}%`}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onStepZoom(20)}
-                  aria-label="Zoom in"
-                  className="min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 flex items-center justify-center cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onToggleFullScreen();
-                    onSetActiveMenu(null);
-                  }}
-                  className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                    isFullScreen
-                      ? 'border-sky-400 bg-sky-50 dark:bg-sky-950/50 text-sky-900 dark:text-sky-200'
-                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800'
-                  }`}
-                >
-                  {isFullScreen ? <Shrink className="w-4 h-4" /> : <Expand className="w-4 h-4" />}
-                  {isFullScreen ? 'Exit Full Screen' : 'Full Screen'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onResetView();
-                    onSetActiveMenu(null);
-                  }}
-                  className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  Fit to Screen
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Card 4: Share / Send / Save / Print PDF */}
+          {/* Card 3: Share / Send / Save / Print PDF */}
           {activeMenu === 'pdf' && (
             <div className="flex-1 overflow-y-auto p-3.5 flex flex-col justify-between gap-2.5">
               <div className="flex items-center justify-between shrink-0">
@@ -723,30 +601,33 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
             </span>
           </button>
 
-          {/* 5. View / Zoom / Fit 100% / Full Screen */}
+          {/* 5. Zoom Sheet (Tap: 100% <-> 220%, Hold: Reset 100%) */}
           <button
             type="button"
-            title="Tap: Zoom & Fit 100% · Hold: Toggle Full Screen"
+            title={isFit ? 'Tap: Zoom 220%' : 'Tap: Return to 100%'}
             {...makePressHandlers(
-              () => toggleMenu('view'),
               () => {
                 onSetActiveMenu(null);
-                onToggleFullScreen();
+                onToggleZoom();
+              },
+              () => {
+                onSetActiveMenu(null);
+                onResetZoom();
               }
             )}
             className={`touch-none h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-              activeMenu === 'view' || isFullScreen
+              !isFit
                 ? 'text-[#162d4b] dark:text-amber-400 bg-slate-100/80 dark:bg-slate-800/80'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             {isFit ? (
-              <Maximize2 className="w-[19px] h-[19px]" />
+              <ZoomIn className="w-[19px] h-[19px]" />
             ) : (
               <Minimize2 className="w-[19px] h-[19px]" />
             )}
             <span className="text-[10px] font-bold tracking-tight leading-none whitespace-nowrap tabular-nums">
-              {isFit ? (isFullScreen ? 'Full' : 'Fit 100%') : `${effectiveScalePct}%`}
+              {isFit ? 'Zoom' : `${Math.round(zoomPercent)}%`}
             </span>
           </button>
         </div>

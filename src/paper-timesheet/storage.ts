@@ -63,11 +63,27 @@ export function normalisePaperAppSheet(raw: unknown): PaperSheetData {
       rawDays[i] && typeof rawDays[i] === 'object'
         ? (rawDays[i] as Record<string, unknown>)
         : {};
+    const start = trimStr(r.start, 16);
+    const finish = trimStr(r.finish, 16);
+    let hours = trimStr(r.hours, 16);
+    const sMin = timeToMinutes(start);
+    const fMin = timeToMinutes(finish);
+    if (sMin !== null && fMin !== null && sMin !== fMin) {
+      const span = (fMin - sMin + 1440) % 1440;
+      if (span >= 60) {
+        const net = span - 60;
+        const legacyDecimal = String(Math.round((net / 60) * 100) / 100);
+        const colonForm = `${Math.floor(net / 60)}:${String(net % 60).padStart(2, '0')}`;
+        if (hours === legacyDecimal || hours === colonForm) {
+          hours = formatPaperDuration(net);
+        }
+      }
+    }
     return {
-      start: trimStr(r.start, 16),
-      finish: trimStr(r.finish, 16),
+      start,
+      finish,
       lodge: trimStr(r.lodge, 16),
-      hours: trimStr(r.hours, 16),
+      hours,
       location: trimStr(r.location, 180),
       amWork: trimStr(r.amWork, 350),
       pmWork: trimStr(r.pmWork, 350),
@@ -312,13 +328,42 @@ export function sanitizeDecimal(raw: string): string {
   return `${parts[0].slice(0, 5)}.${parts.slice(1).join('').slice(0, 2)}`;
 }
 
+export function sanitizeHoursTyping(raw: string): string {
+  return raw.replace(/,/g, '.').replace(/[^0-9:.]/g, '').slice(0, 8);
+}
+
+export function formatPaperDuration(totalMinutes: number): string {
+  const safe = Math.max(0, Math.round(totalMinutes));
+  const h = Math.floor(safe / 60);
+  const m = safe % 60;
+  if (m === 30) return `${h}.5`;
+  return `${h}:${String(m).padStart(2, '0')}`;
+}
+
+export function parseHoursToMinutes(value: string): number | null {
+  const cleaned = value.trim().replace(/,/g, '.');
+  if (!cleaned) return null;
+  if (cleaned.includes(':')) {
+    const match = /^(\d{1,3}):(\d{1,2})$/.exec(cleaned);
+    if (!match) return null;
+    const h = Number(match[1]);
+    const rawM = match[2];
+    const m = rawM.length === 1 ? Number(rawM) * 10 : Number(rawM);
+    if (!Number.isFinite(h) || !Number.isFinite(m) || m > 59) return null;
+    return h * 60 + m;
+  }
+  const num = Number(cleaned);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return Math.round(num * 60);
+}
+
 export function calculatePaperDayHours(start: string, finish: string): string {
   const s = timeToMinutes(start);
   const f = timeToMinutes(finish);
   if (s === null || f === null || s === f) return '';
   const minutes = (f - s + 1440) % 1440;
   if (minutes < 60) return '';
-  return String(Math.round(((minutes - 60) / 60) * 100) / 100);
+  return formatPaperDuration(minutes - 60);
 }
 
 export function parseNumericCell(value: string): number {
@@ -340,11 +385,11 @@ export function computePaperAppTotals(sheet: PaperSheetData): {
 } {
   let lodgeSum = 0;
   let hasLodge = false;
-  let hoursSum = 0;
+  let totalMinutes = 0;
   let hasHours = false;
-  let weekdayHours = 0;
-  let saturdayHours = 0;
-  let sundayHours = 0;
+  let weekdayMinutes = 0;
+  let saturdayMinutes = 0;
+  let sundayMinutes = 0;
   let workedDays = 0;
 
   sheet.days.forEach((row, idx) => {
@@ -367,25 +412,25 @@ export function computePaperAppTotals(sheet: PaperSheetData): {
     }
 
     if (row.hours.trim()) {
-      const n = parseNumericCell(row.hours);
-      if (n !== 0 || /^0+(?:\.0+)?$/.test(row.hours.replace(/[£,\s]/g, ''))) {
+      const mins = parseHoursToMinutes(row.hours);
+      if (mins !== null) {
         hasHours = true;
-        hoursSum += n;
-        if (idx < 5) weekdayHours += n;
-        else if (idx === 5) saturdayHours += n;
-        else sundayHours += n;
+        totalMinutes += mins;
+        if (idx < 5) weekdayMinutes += mins;
+        else if (idx === 5) saturdayMinutes += mins;
+        else sundayMinutes += mins;
       }
     }
   });
 
   return {
     autoLodge: hasLodge ? `£${Math.round(lodgeSum)}` : '',
-    autoHours: hasHours ? String(Number(hoursSum.toFixed(2))) : '',
+    autoHours: hasHours ? formatPaperDuration(totalMinutes) : '',
     lodgeTotal: lodgeSum,
-    hoursTotal: hoursSum,
-    weekdayHours,
-    saturdayHours,
-    sundayHours,
+    hoursTotal: totalMinutes / 60,
+    weekdayHours: weekdayMinutes / 60,
+    saturdayHours: saturdayMinutes / 60,
+    sundayHours: sundayMinutes / 60,
     workedDays,
   };
 }
