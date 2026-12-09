@@ -63,26 +63,20 @@ interface DragFillState {
   visitedKeys: string[];
 }
 
-type ClearCellTarget =
-  | {
-      kind: 'day';
-      dayIndex: number;
-      field: keyof PaperDayRow;
-      label: string;
-      preview: string;
-    }
-  | {
-      kind: 'sheet';
-      field: 'employee' | 'foreman' | 'totalLodge' | 'totalHours';
-      label: string;
-      preview: string;
-    };
+interface AnchorRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  bottom: number;
+}
 
-const SHEET_FIELD_LABELS: Record<'employee' | 'foreman' | 'totalLodge' | 'totalHours', string> = {
-  employee: 'Employee name',
-  foreman: 'Foreman name',
-  totalLodge: 'Total lodge',
-  totalHours: 'Total hours',
+type ClearCellTarget = {
+  kind: 'day';
+  dayIndex: number;
+  field: keyof PaperDayRow;
+  label: string;
+  anchorRect?: AnchorRect;
 };
 
 const DRAG_HOLD_MS = 280;
@@ -643,19 +637,15 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   const executeClearTarget = useCallback(
     (target: ClearCellTarget) => {
       const current = sheetRef.current;
-      if (target.kind === 'day') {
-        const days = current.days.map((row, idx) => {
-          if (idx !== target.dayIndex) return row;
-          const nextRow = { ...row, [target.field]: '' };
-          if (target.field === 'start' || target.field === 'finish') {
-            nextRow.hours = '';
-          }
-          return nextRow;
-        });
-        commitSheetWithHistory({ ...current, days }, `Cleared ${target.label}.`);
-      } else {
-        commitSheetWithHistory({ ...current, [target.field]: '' }, `Cleared ${target.label}.`);
-      }
+      const days = current.days.map((row, idx) => {
+        if (idx !== target.dayIndex) return row;
+        const nextRow = { ...row, [target.field]: '' };
+        if (target.field === 'start' || target.field === 'finish') {
+          nextRow.hours = '';
+        }
+        return nextRow;
+      });
+      commitSheetWithHistory({ ...current, days }, `Cleared ${target.label}.`);
       setPendingClearTarget(null);
     },
     [commitSheetWithHistory]
@@ -772,12 +762,24 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         startHoldClearCountdown(label, () => {
           const currentRaw = sheetRef.current.days[dayIndex]?.[field] ?? '';
           if (!currentRaw.trim()) return null;
+          const cellEl = rootRef.current?.querySelector(
+            `[data-paper-cell="${dayIndex}:${field}"]`
+          ) as HTMLElement | null;
+          const rect = cellEl?.getBoundingClientRect();
           return {
             kind: 'day',
             dayIndex,
             field,
             label,
-            preview: currentRaw.trim(),
+            anchorRect: rect
+              ? {
+                  left: rect.left,
+                  top: rect.top,
+                  width: rect.width,
+                  height: rect.height,
+                  bottom: rect.bottom,
+                }
+              : undefined,
           };
         });
       }
@@ -1905,7 +1907,11 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       }}
                       boxClassName="bg-transparent hover:bg-sky-500/[0.06] transition-colors px-1 py-0.5"
                       textClassName="font-normal"
-                      isMissing={isCellHighlightedMissing(`day:${i}:amWork`)}
+                      isMissing={
+                        isCellHighlightedMissing(`day:${i}:amWork`) ||
+                        (pendingClearTarget?.dayIndex === i &&
+                          pendingClearTarget?.field === 'amWork')
+                      }
                       isDragSource={amState.isSource}
                       isDragTarget={amState.isTarget}
                       dragPreviewText={dragFill?.sourceValue ?? null}
@@ -1913,6 +1919,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         handleCellLongPressStart(i, 'amWork', row.amWork, e)
                       }
                       shouldAllowClickFocus={shouldAllowClickFocus}
+                      caretAtEndOnFocus
                     />
 
                     {/* Afternoon Work (13:00-19:00) */}
@@ -1938,7 +1945,11 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       }}
                       boxClassName="bg-transparent hover:bg-sky-500/[0.06] transition-colors px-1 py-0.5"
                       textClassName="font-normal"
-                      isMissing={isCellHighlightedMissing(`day:${i}:pmWork`)}
+                      isMissing={
+                        isCellHighlightedMissing(`day:${i}:pmWork`) ||
+                        (pendingClearTarget?.dayIndex === i &&
+                          pendingClearTarget?.field === 'pmWork')
+                      }
                       isDragSource={pmState.isSource}
                       isDragTarget={pmState.isTarget}
                       dragPreviewText={dragFill?.sourceValue ?? null}
@@ -1946,6 +1957,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         handleCellLongPressStart(i, 'pmWork', row.pmWork, e)
                       }
                       shouldAllowClickFocus={shouldAllowClickFocus}
+                      caretAtEndOnFocus
                     />
                   </React.Fragment>
                 );
@@ -2148,56 +2160,64 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         onPrint={() => handlePdfAction('print')}
       />
 
-      {/* Clear Single Cell Confirmation Dialog (triggered after 1.6s steady hold) */}
-      {pendingClearTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Confirm clear cell"
-          className="fixed inset-0 z-[72] flex items-end sm:items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setPendingClearTarget(null);
-          }}
-        >
-          <div className="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-4 space-y-3">
-            <div className="flex items-start gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
-                <Trash2 className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
-                  Clear cell?
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                  {pendingClearTarget.label}
-                </p>
-              </div>
-            </div>
+      {/* Minimal Yes / No Clear Popover anchored right next to the target cell */}
+      {pendingClearTarget && (() => {
+        const popW = 152;
+        const popH = 76;
+        const vw = typeof window !== 'undefined' ? window.innerWidth : 360;
+        const vh = typeof window !== 'undefined' ? window.innerHeight : 640;
+        const r = pendingClearTarget.anchorRect;
+        const left = r
+          ? Math.min(vw - popW - 10, Math.max(10, Math.round(r.left + r.width / 2 - popW / 2)))
+          : Math.round((vw - popW) / 2);
+        const preferAbove = r ? r.top - popH - 8 >= 12 : false;
+        const top = r
+          ? preferAbove
+            ? Math.round(r.top - popH - 8)
+            : Math.min(vh - popH - 68, Math.max(12, Math.round(r.bottom + 8)))
+          : Math.round((vh - popH) / 2);
 
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 break-words max-h-20 overflow-y-auto">
-              {pendingClearTarget.preview}
-            </div>
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Clear cell?"
+            className="fixed inset-0 z-[72] bg-slate-950/20"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPendingClearTarget(null);
+            }}
+          >
+            <div
+              style={{ left: `${left}px`, top: `${top}px`, width: `${popW}px` }}
+              className="fixed rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-2 space-y-2"
+            >
+              <div className="flex items-center justify-center gap-1.5">
+                <Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                <span className="text-xs font-extrabold text-slate-900 dark:text-slate-50">
+                  Clear?
+                </span>
+              </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setPendingClearTarget(null)}
-                className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => executeClearTarget(pendingClearTarget)}
-                className="min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Clear
-              </button>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPendingClearTarget(null)}
+                  className="min-h-[36px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+                >
+                  No
+                </button>
+                <button
+                  type="button"
+                  onClick={() => executeClearTarget(pendingClearTarget)}
+                  className="min-h-[36px] rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  Yes
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Monday-only Week Commencing Picker Modal (Safari-safe) */}
       {weekPickerOpen && (
