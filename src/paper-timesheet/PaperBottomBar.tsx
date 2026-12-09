@@ -101,10 +101,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
       }, 360);
     },
     onPointerUp: () => {
-      const fired = holdFiredRef.current;
       clearHold();
-      lastPointerAtRef.current = Date.now();
-      if (!fired) onTap();
     },
     onPointerLeave: () => {
       clearHold();
@@ -116,7 +113,8 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
       e.preventDefault();
     },
     onClick: () => {
-      if (Date.now() - lastPointerAtRef.current < 450) {
+      if (holdFiredRef.current || Date.now() - lastPointerAtRef.current < 450) {
+        holdFiredRef.current = false;
         return;
       }
       onTap();
@@ -124,7 +122,6 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
     onKeyDown: (e: React.KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        lastPointerAtRef.current = Date.now();
         onTap();
       }
     },
@@ -428,13 +425,13 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
             </div>
           )}
 
-          {/* Card 3: Share / Send / Save / Print PDF */}
+          {/* Card 3: Share / Save / Print / Preview PDF */}
           {activeMenu === 'pdf' && (
             <div className="flex-1 overflow-y-auto p-3.5 flex flex-col justify-between gap-2.5">
               <div className="flex items-center justify-between shrink-0">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
-                    Check & Send PDF
+                    Share & PDF
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Official A4 SPV Paper Timesheet
@@ -482,7 +479,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                 className="w-full min-h-[48px] px-4 rounded-xl bg-[#162d4b] hover:bg-[#1e3d66] disabled:opacity-50 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Share2 className="w-4 h-4" />
-                Send PDF (iPhone / Share Sheet)
+                Share
               </button>
 
               <div className="grid grid-cols-3 gap-2">
@@ -574,15 +571,33 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
             </span>
           </button>
 
-          {/* 3. Center: Check / Send */}
+          {/* 3. Center: Check (yellow) / Share (green); Hold for PDF menu */}
           <button
             type="button"
-            title="Check, Preview, Save, Print or Send PDF"
-            {...makePressHandlers(() => toggleMenu('pdf'))}
+            title={
+              missingCount === 0
+                ? 'Tap: Share · Hold: Save, Print, Preview'
+                : 'Tap: Check missing · Hold: Share, Save, Print, Preview'
+            }
+            {...makePressHandlers(
+              () => {
+                if (activeMenu === 'pdf') {
+                  onSetActiveMenu(null);
+                  return;
+                }
+                if (missingCount > 0) {
+                  onSetActiveMenu(null);
+                  onOpenCheck();
+                } else {
+                  onPdfAction('send');
+                }
+              },
+              () => toggleMenu('pdf')
+            )}
             className="touch-none h-full min-h-[44px] flex items-center justify-center cursor-pointer"
           >
             <span
-              className={`h-11 px-4 rounded-2xl flex flex-col items-center justify-center gap-0.5 shadow-sm transition-colors ${
+              className={`h-11 min-w-[74px] px-4 rounded-2xl flex items-center justify-center shadow-sm transition-colors ${
                 missingCount === 0
                   ? `bg-emerald-600 hover:bg-emerald-500 text-white ${
                       activeMenu === 'pdf' ? 'ring-2 ring-emerald-300 dark:ring-emerald-400' : ''
@@ -592,11 +607,8 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                     }`
               }`}
             >
-              <span className="text-[11px] font-extrabold tracking-tight leading-none whitespace-nowrap">
-                Check
-              </span>
-              <span className="text-[11px] font-extrabold tracking-tight leading-none whitespace-nowrap">
-                Send
+              <span className="text-xs font-extrabold tracking-tight leading-none whitespace-nowrap">
+                {missingCount === 0 ? 'Share' : 'Check'}
               </span>
             </span>
           </button>

@@ -69,12 +69,13 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
                 to copy.
               </li>
               <li>
-                <strong>Clear a box:</strong> Hold any filled box in place without dragging to
-                clear it (asks for confirmation first).
+                <strong>Clear a box:</strong> Double-tap any filled box to clear it (asks for
+                confirmation first).
               </li>
               <li>
-                <strong>Sign & send:</strong> Tap the signature box to sign, then tap{' '}
-                <strong>Check / Send</strong> to verify missing fields and share the A4 PDF.
+                <strong>Check & Share:</strong> Tap the signature box to sign, then tap{' '}
+                <strong>Check</strong> (yellow) to see missing fields or <strong>Share</strong>{' '}
+                (green) when complete to share the A4 PDF.
               </li>
             </ul>
           </section>
@@ -95,8 +96,9 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
                 signature or sheet.
               </li>
               <li>
-                <strong>Check / Send:</strong> Highlight missing boxes, preview, save, print or send
-                A4 PDF (Yellow = missing fields, Green = ready).
+                <strong>Check / Share:</strong> Tap <strong>Check</strong> (yellow) to see missing
+                boxes, tap <strong>Share</strong> (green) to share immediately, or hold for Share,
+                Save, Print & Preview.
               </li>
               <li>
                 <strong>Tools:</strong> <strong>Pay</strong> (hourly rate & net total),{' '}

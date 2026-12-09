@@ -34,6 +34,15 @@
     user-select: text;
   }
 
+  .paper-dragging,
+  .paper-dragging *,
+  .paper-dragging input:focus,
+  .paper-dragging textarea:focus {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+  }
+
   .font-mono,
   .tabular-nums {
     font-variant-numeric: tabular-nums;

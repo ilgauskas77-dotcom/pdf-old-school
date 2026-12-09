@@ -186,7 +186,7 @@ export const PaperPdfPreviewModal: React.FC<PaperPdfPreviewModalProps> = ({
             className="min-h-[44px] px-3 rounded-xl bg-[#162d4b] hover:bg-[#1e3d66] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
           >
             <Share2 className="w-4 h-4" />
-            Send
+            Share
           </button>
         </div>
       </div>
