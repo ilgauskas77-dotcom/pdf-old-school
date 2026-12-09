@@ -758,7 +758,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         if (holdClearKeyRef.current === key && holdClearTargetRef.current) {
           openClearConfirmation(holdClearTargetRef.current);
         }
-      }, 400);
+      }, 420);
     }, 280);
   };
 
@@ -809,44 +809,19 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
 
     const finishDrag = () => {
       cancelPendingLongPress();
-      const heldNonDayTarget = holdClearKeyRef.current ? holdClearTargetRef.current : null;
       const active = dragFillRef.current;
 
       if (!active) {
-        if (heldNonDayTarget) {
-          openClearConfirmation(heldNonDayTarget);
-        } else {
-          cancelHoldClear();
-        }
+        cancelHoldClear();
         return;
       }
 
-      const pendingDayTarget = holdClearTargetRef.current;
       cancelHoldClear();
       dragFillRef.current = null;
       setDragFill(null);
 
       const targets = active.visitedKeys.filter((k) => k !== active.sourceKey);
       if (!targets.length) {
-        if (!active.startedFromHandle) {
-          if (pendingDayTarget) {
-            openClearConfirmation(pendingDayTarget);
-          } else {
-            const [sDayStr, sFieldRaw] = active.sourceKey.split(':');
-            const sDay = Number(sDayStr);
-            const sField = sFieldRaw as keyof PaperDayRow;
-            const raw = sheetRef.current.days[sDay]?.[sField] ?? '';
-            if (Number.isInteger(sDay) && raw.trim()) {
-              openClearConfirmation({
-                kind: 'day',
-                dayIndex: sDay,
-                field: sField,
-                label: `${PAPER_DAYS[sDay]} · ${DAY_FIELD_LABELS[sField]}`,
-                preview: raw.trim(),
-              });
-            }
-          }
-        }
         return;
       }
 
@@ -1413,13 +1388,13 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                     }…`
                   : dragFill.startedFromHandle
                     ? 'Drag across cells to copy…'
-                    : 'Drag to copy · Hold or release to clear'}
+                    : 'Drag to copy · Hold to clear'}
               </div>
             )}
 
             {holdClearKey && !dragFill && (
               <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-rose-600 text-white text-[11px] font-bold shadow-md whitespace-nowrap">
-                Clear cell…
+                Hold to clear…
               </div>
             )}
 
