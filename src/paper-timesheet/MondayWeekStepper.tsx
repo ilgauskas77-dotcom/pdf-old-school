@@ -57,7 +57,7 @@ export const MondayWeekStepper: React.FC<MondayWeekStepperProps> = ({
         disabled={!canGoBack}
         aria-label="Previous Monday"
         title="Previous Monday (up to 3 weeks back)"
-        className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center text-slate-800 dark:text-slate-100 cursor-pointer shrink-0 transition-colors"
+        className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center text-slate-950 cursor-pointer shrink-0 transition-colors"
       >
         <ChevronLeft className="w-5 h-5" />
       </button>
@@ -68,18 +68,14 @@ export const MondayWeekStepper: React.FC<MondayWeekStepperProps> = ({
         aria-label={`Set Monday ${displayedDate}`}
         className={`flex-1 min-h-[44px] px-3 py-1 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${
           isApplied
-            ? 'bg-[#162d4b] hover:bg-[#1e3d66] text-white'
-            : 'border border-[#162d4b]/35 dark:border-amber-400/40 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-100'
+            ? 'border border-slate-300 bg-white hover:bg-slate-50 text-slate-950 shadow-xs'
+            : 'border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-950'
         }`}
       >
-        <span className="text-xs sm:text-sm font-extrabold leading-tight">
+        <span className="text-xs sm:text-sm font-extrabold leading-tight text-slate-950">
           {displayedDate}
         </span>
-        <span
-          className={`text-[10px] font-semibold leading-tight mt-0.5 ${
-            isApplied ? 'text-slate-200' : 'text-slate-500 dark:text-slate-400'
-          }`}
-        >
+        <span className="text-[10px] font-semibold leading-tight mt-0.5 text-slate-600">
           {isApplied ? getWeekOffsetLabel(displayedOffset) : `Tap to set · ${getWeekOffsetLabel(displayedOffset)}`}
         </span>
       </button>
@@ -90,7 +86,7 @@ export const MondayWeekStepper: React.FC<MondayWeekStepperProps> = ({
         disabled={!canGoForward}
         aria-label="Next Monday"
         title="Next Monday (up to current week)"
-        className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center text-slate-800 dark:text-slate-100 cursor-pointer shrink-0 transition-colors"
+        className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center text-slate-950 cursor-pointer shrink-0 transition-colors"
       >
         <ChevronRight className="w-5 h-5" />
       </button>

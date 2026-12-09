@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Calendar, Info, Loader2, Lock, LogOut, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Info, Loader2, Lock, LogOut, Trash2, X } from 'lucide-react';
 import { PaperAboutModal } from './PaperAboutModal';
 import { MondayWeekStepper } from './MondayWeekStepper';
 import { PaperBottomBar, type BottomMenuId } from './PaperBottomBar';
@@ -1473,7 +1473,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   width: pctW(186),
                   height: pctH(20),
                 }}
-                className={`absolute pl-1.5 pr-1 flex items-center justify-between gap-1 text-left font-semibold tracking-tight cursor-pointer select-none ${cellHighlightClass} ${
+                className={`absolute px-1.5 flex items-center text-left font-semibold tracking-tight cursor-pointer select-none ${cellHighlightClass} ${
                   holdClearKey === 'sheet:weekCommencing'
                     ? 'ring-2 ring-inset ring-rose-500 bg-rose-500/15'
                     : isCellHighlightedMissing('basics:week')
@@ -1482,7 +1482,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                 }`}
               >
                 <span
-                  className={`truncate ${
+                  className={`w-full truncate ${
                     sheet.weekCommencing.trim()
                       ? ''
                       : 'font-medium italic opacity-45'
@@ -1490,7 +1490,6 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                 >
                   {sheet.weekCommencing.trim() || 'Pick Monday'}
                 </span>
-                <Calendar className="w-3 h-3 text-slate-500/70 shrink-0" />
               </button>
 
               {/* Foreman Name */}
