@@ -80,10 +80,15 @@ export function normalisePaperAppSheet(raw: unknown): PaperSheetData {
         }
       }
     }
+    const rawLodge = trimStr(r.lodge, 16);
+    const lodge =
+      rawLodge && !rawLodge.includes('£') && /^\d+(?:\.\d+)?$/.test(rawLodge.trim())
+        ? `£${rawLodge.trim()}`
+        : rawLodge;
     return {
       start,
       finish,
-      lodge: trimStr(r.lodge, 16),
+      lodge,
       hours,
       location: trimStr(r.location, 180),
       amWork: trimStr(r.amWork, 350),
@@ -98,13 +103,19 @@ export function normalisePaperAppSheet(raw: unknown): PaperSheetData {
       ? obj.signature
       : null;
 
+  const rawTotalLodge = trimStr(obj.totalLodge, 20);
+  const totalLodge =
+    rawTotalLodge && !rawTotalLodge.includes('£') && /^\d+(?:\.\d+)?$/.test(rawTotalLodge.trim())
+      ? `£${rawTotalLodge.trim()}`
+      : rawTotalLodge;
+
   return {
     employee: trimStr(obj.employee, 80),
     weekCommencing: trimStr(obj.weekCommencing, 40),
     foreman: trimStr(obj.foreman, 80),
     signature: sig,
     inkColor,
-    totalLodge: trimStr(obj.totalLodge, 20),
+    totalLodge,
     totalHours: trimStr(obj.totalHours, 20),
     days,
   };
@@ -327,6 +338,27 @@ export function sanitizeDecimal(raw: string): string {
   const parts = normalized.split('.');
   if (parts.length === 1) return parts[0].slice(0, 5);
   return `${parts[0].slice(0, 5)}.${parts.slice(1).join('').slice(0, 2)}`;
+}
+
+export function sanitizeLodgeTyping(raw: string): string {
+  const hasPound = raw.includes('£');
+  const numeric = sanitizeDecimal(raw);
+  if (!numeric) return hasPound ? '£' : '';
+  return hasPound ? `£${numeric}` : numeric;
+}
+
+export function formatLodgeOnBlur(raw: string): string {
+  const numeric = sanitizeDecimal(raw);
+  if (!numeric) return '';
+  return `£${numeric}`;
+}
+
+export function formatLodgeDisplay(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '£0';
+  if (trimmed.startsWith('£')) return trimmed;
+  const numeric = sanitizeDecimal(trimmed);
+  return numeric ? `£${numeric}` : trimmed;
 }
 
 export function sanitizeHoursTyping(raw: string): string {

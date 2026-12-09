@@ -22,13 +22,15 @@ import {
   clonePaperSheet,
   computePaperAppTotals,
   formatHoursDisplay,
+  formatLodgeDisplay,
+  formatLodgeOnBlur,
   formatLongDate,
   formatTimeOnBlur,
   getPaperMissingItems,
   loadPaperAppSheet,
   loadPaperThemeMode,
-  sanitizeDecimal,
   sanitizeHoursTyping,
+  sanitizeLodgeTyping,
   sanitizeTimeTyping,
   savePaperAppSheet,
   savePaperThemeMode,
@@ -99,6 +101,9 @@ function canDragCopyTo(sourceField: keyof PaperDayRow, targetField: keyof PaperD
 function normalizeCellValue(field: keyof PaperDayRow, raw: string): string {
   if (field === 'start' || field === 'finish') {
     return formatTimeOnBlur(raw) || raw;
+  }
+  if (field === 'lodge') {
+    return formatLodgeOnBlur(raw) || raw;
   }
   return raw;
 }
@@ -1151,11 +1156,19 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       const normalizedDays = sheetRef.current.days.map((row) => {
         const start = row.start ? formatTimeOnBlur(row.start) : '';
         const finish = row.finish ? formatTimeOnBlur(row.finish) : '';
+        const lodge = row.lodge ? formatLodgeOnBlur(row.lodge) || row.lodge : '';
         const bothValid = timeToMinutes(start) !== null && timeToMinutes(finish) !== null;
         const hours = !row.hours && bothValid ? calculatePaperDayHours(start, finish) : row.hours;
-        return { ...row, start, finish, hours };
+        return { ...row, start, finish, lodge, hours };
       });
-      const exportSheet = { ...sheetRef.current, days: normalizedDays };
+      const exportTotalLodge = sheetRef.current.totalLodge
+        ? formatLodgeOnBlur(sheetRef.current.totalLodge) || sheetRef.current.totalLodge
+        : '';
+      const exportSheet = {
+        ...sheetRef.current,
+        totalLodge: exportTotalLodge,
+        days: normalizedDays,
+      };
       const { blob, filename } = await createPaperSheetPdf(exportSheet);
       setPreviewBlob(blob);
       setPreviewFilename(filename);
@@ -1290,7 +1303,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
             </span>
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums truncate">
               {formatHoursDisplay(sheet.totalHours.trim() || totals.autoHours || '0h')} ·{' '}
-              {sheet.totalLodge.trim() || totals.autoLodge || '£0'}
+              {formatLodgeDisplay(sheet.totalLodge.trim() || totals.autoLodge || '£0')}
             </span>
           </div>
 
@@ -1805,7 +1818,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         autoCorrect="off"
                         spellCheck={false}
                         aria-label={`${dayName} lodge`}
-                        maxLength={8}
+                        maxLength={10}
                         value={row.lodge}
                         onFocus={(e) => {
                           if (!shouldAllowClickFocus()) {
@@ -1814,8 +1827,19 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                           }
                           handleFieldFocus();
                         }}
-                        onBlur={handleFieldBlur}
-                        onChange={(e) => updateDayField(i, 'lodge', sanitizeDecimal(e.target.value))}
+                        onBlur={() => {
+                          handleFieldBlur();
+                          const formatted = formatLodgeOnBlur(row.lodge);
+                          if (formatted !== row.lodge) {
+                            const days = sheetRef.current.days.map((r, idx) =>
+                              idx === i ? { ...r, lodge: formatted } : r
+                            );
+                            const nextSheet = { ...sheetRef.current, days };
+                            setSheet(nextSheet);
+                            savePaperAppSheet(nextSheet);
+                          }
+                        }}
+                        onChange={(e) => updateDayField(i, 'lodge', sanitizeLodgeTyping(e.target.value))}
                         style={inkStyle}
                         className={`w-full h-full px-1 text-center tabular-nums font-normal ${cellHighlightClass}`}
                       />
@@ -2042,11 +2066,19 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   }
                   handleFieldFocus();
                 }}
-                onBlur={handleFieldBlur}
+                onBlur={() => {
+                  handleFieldBlur();
+                  const formatted = formatLodgeOnBlur(sheetRef.current.totalLodge);
+                  if (formatted !== sheetRef.current.totalLodge) {
+                    const nextSheet = { ...sheetRef.current, totalLodge: formatted };
+                    setSheet(nextSheet);
+                    savePaperAppSheet(nextSheet);
+                  }
+                }}
                 onChange={(e) =>
                   commitTypingChange({
                     ...sheet,
-                    totalLodge: sanitizeDecimal(e.target.value),
+                    totalLodge: sanitizeLodgeTyping(e.target.value),
                   })
                 }
                 placeholder={totals.autoLodge}

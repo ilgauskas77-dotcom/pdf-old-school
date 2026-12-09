@@ -139,7 +139,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
       if (!worked) return row;
       const start = '07:30';
       const finish = '17:00';
-      const lodge = longWeek ? (idx < 6 ? '50' : row.lodge) : idx < 5 ? '50' : row.lodge;
+      const lodge = longWeek ? (idx < 6 ? '£50' : row.lodge) : idx < 5 ? '£50' : row.lodge;
       return {
         ...row,
         start,
