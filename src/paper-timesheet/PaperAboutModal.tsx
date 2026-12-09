@@ -65,8 +65,8 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
                 <span className="font-semibold">8h 45m</span> otherwise after 1h break).
               </li>
               <li>
-                <strong>Copy across days:</strong> Tap any green down or side arrow to copy to the
-                next cell, or drag across other days.
+                <strong>Copy across days:</strong> Hold a filled box briefly and slide over other days
+                to copy.
               </li>
               <li>
                 <strong>Clear a box:</strong> Hold any filled box in place without dragging to
