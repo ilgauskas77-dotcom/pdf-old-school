@@ -2150,7 +2150,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Select Week Commencing Monday"
-          className="fixed inset-0 z-[72] flex items-end sm:items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
+          className="fixed inset-0 z-[72] flex items-start justify-center pt-[calc(3.25rem+env(safe-area-inset-top,0px))] sm:pt-14 px-3 sm:px-4 pb-4 bg-slate-950/60 backdrop-blur-xs"
           onClick={(e) => {
             if (e.target === e.currentTarget) setWeekPickerOpen(false);
           }}

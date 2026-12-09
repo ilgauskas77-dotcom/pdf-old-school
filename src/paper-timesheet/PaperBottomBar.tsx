@@ -168,12 +168,16 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
         />
       )}
 
-      {/* Upward Thumb Card right above the 5-button bar (compact uniform height across all 5 panels) */}
+      {/* Quick control card (Week opens at top; Clear / Check-Send open above the bottom bar) */}
       {activeMenu && (
         <div
           role="dialog"
           aria-label="Quick controls"
-          className="fixed left-2 right-2 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-50 bottom-[calc(4.35rem+env(safe-area-inset-bottom,0px))] h-[238px] max-h-[calc(100dvh-5.5rem-env(safe-area-inset-bottom,0px))] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
+          className={`fixed left-2 right-2 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-50 ${
+            activeMenu === 'week'
+              ? 'top-[calc(3.25rem+env(safe-area-inset-top,0px))] max-h-[calc(100dvh-8rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]'
+              : 'bottom-[calc(4.35rem+env(safe-area-inset-bottom,0px))] max-h-[calc(100dvh-5.5rem-env(safe-area-inset-bottom,0px))]'
+          } h-[238px] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden`}
         >
           {/* Card 1: Week & Quick Fill */}
           {activeMenu === 'week' && (
