@@ -22,6 +22,7 @@ import {
   clonePaperSheet,
   computePaperAppTotals,
   createPaperWeekSnapshot,
+  formatHoursDisplay,
   hasAnySheetContent,
   loadPaperHourlyRate,
   loadPaperWeeksHistory,
@@ -378,7 +379,7 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
                           {item.employee ? ` · ${item.employee}` : ''}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate">
-                          {item.totalHours}h · {item.totalLodge}
+                          {formatHoursDisplay(item.totalHours)} · {item.totalLodge}
                           {item.savedAt ? ` · ${formatSavedTimestamp(item.savedAt)}` : ''}
                         </div>
                       </div>
@@ -495,7 +496,7 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
                     Hours
                   </div>
                   <div className="text-sm font-extrabold tabular-nums text-slate-900 dark:text-white">
-                    {sheet.totalHours.trim() || totals.autoHours || '0'}
+                    {formatHoursDisplay(sheet.totalHours.trim() || totals.autoHours || '0h')}
                   </div>
                 </div>
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5">

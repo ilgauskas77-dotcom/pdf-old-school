@@ -21,6 +21,7 @@ import {
   calculatePaperDayHours,
   clonePaperSheet,
   computePaperAppTotals,
+  formatHoursDisplay,
   formatLongDate,
   formatTimeOnBlur,
   getPaperMissingItems,
@@ -1288,7 +1289,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
               Grandad Timesh*t
             </span>
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums truncate">
-              {sheet.totalHours.trim() || totals.autoHours || '0'}h ·{' '}
+              {formatHoursDisplay(sheet.totalHours.trim() || totals.autoHours || '0h')} ·{' '}
               {sheet.totalLodge.trim() || totals.autoLodge || '£0'}
             </span>
           </div>
@@ -1864,7 +1865,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         autoCorrect="off"
                         spellCheck={false}
                         aria-label={`${dayName} hours`}
-                        maxLength={8}
+                        maxLength={12}
                         value={row.hours}
                         onFocus={(e) => {
                           if (!shouldAllowClickFocus()) {
@@ -1875,8 +1876,16 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         }}
                         onBlur={handleFieldBlur}
                         onChange={(e) => updateDayField(i, 'hours', sanitizeHoursTyping(e.target.value))}
-                        style={inkStyle}
-                        className={`w-full h-full px-1 text-center tabular-nums font-bold ${cellHighlightClass}`}
+                        style={{
+                          ...inkStyle,
+                          fontSize:
+                            row.hours.trim().length >= 6
+                              ? `${Math.max(4.8, Number((baseFontPx * 0.82).toFixed(2)))}px`
+                              : inkStyle.fontSize,
+                        }}
+                        className={`w-full h-full ${
+                          row.hours.trim().length >= 6 ? 'px-0.5' : 'px-1'
+                        } text-center tabular-nums font-bold ${cellHighlightClass}`}
                       />
                       {row.hours.trim().length > 0 && !hoursState.isTarget && (
                         <button
@@ -2065,7 +2074,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                 autoCorrect="off"
                 spellCheck={false}
                 aria-label="Total hours"
-                maxLength={10}
+                maxLength={12}
                 value={sheet.totalHours}
                 onPointerDown={(e) =>
                   handleSheetFieldLongPressStart('totalHours', 'Total hours override', e)
@@ -2087,12 +2096,18 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                 placeholder={totals.autoHours}
                 style={{
                   ...inkStyle,
+                  fontSize:
+                    (sheet.totalHours.trim() || totals.autoHours).length >= 6
+                      ? `${Math.max(4.8, Number((baseFontPx * 0.82).toFixed(2)))}px`
+                      : inkStyle.fontSize,
                   left: pctX(COLS[4]),
                   top: pctY(123),
                   width: pctW(COLS[5] - COLS[4]),
                   height: pctH(21),
                 }}
-                className={`absolute px-1 text-center tabular-nums font-bold ${
+                className={`absolute ${
+                  (sheet.totalHours.trim() || totals.autoHours).length >= 6 ? 'px-0.5' : 'px-1'
+                } text-center tabular-nums font-bold ${
                   sheet.inkColor === 'blue'
                     ? 'placeholder:text-[#173b8f]/85'
                     : 'placeholder:text-zinc-900/85'

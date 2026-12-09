@@ -60,8 +60,9 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
                 <strong>Fill boxes:</strong> Tap any box on the sheet to type times, site or work
                 (e.g. <span className="font-semibold">730</span> becomes{' '}
                 <span className="font-semibold">07:30</span>; hours calculate as{' '}
-                <span className="font-semibold">8.5</span> for half-hours or{' '}
-                <span className="font-semibold">8:50</span> otherwise after 1h break).
+                <span className="font-semibold">8.5h</span> for half-hours,{' '}
+                <span className="font-semibold">8h</span> for whole hours, or{' '}
+                <span className="font-semibold">8h 45m</span> otherwise after 1h break).
               </li>
               <li>
                 <strong>Copy across days:</strong> Hold a filled box briefly (or drag its corner

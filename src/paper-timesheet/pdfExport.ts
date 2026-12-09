@@ -200,12 +200,12 @@ export async function createPaperSheetPdf(sheet: PaperSheetData): Promise<{
     if (!text.trim()) return;
     let size = preferred;
     let lines: string[] = [];
-    while (size >= 5.5) {
+    while (size >= 4.5) {
       lines = wrap(text, font, size, width);
       if (lines.length * size * 1.2 <= height) break;
       size -= 0.5;
     }
-    if (size < 5.5) {
+    if (size < 4.5) {
       throw Error(`${field} has too much text for the SPV sheet. Shorten the entry slightly.`);
     }
     for (const [i, line] of lines.entries()) {

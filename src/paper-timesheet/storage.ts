@@ -74,7 +74,8 @@ export function normalisePaperAppSheet(raw: unknown): PaperSheetData {
         const net = span - 60;
         const legacyDecimal = String(Math.round((net / 60) * 100) / 100);
         const colonForm = `${Math.floor(net / 60)}:${String(net % 60).padStart(2, '0')}`;
-        if (hours === legacyDecimal || hours === colonForm) {
+        const halfNoUnit = net % 60 === 30 ? `${Math.floor(net / 60)}.5` : '';
+        if (hours === legacyDecimal || hours === colonForm || (halfNoUnit && hours === halfNoUnit)) {
           hours = formatPaperDuration(net);
         }
       }
@@ -185,7 +186,7 @@ export function createPaperWeekSnapshot(sheet: PaperSheetData): PaperSavedWeek {
     savedAt: new Date().toISOString(),
     weekCommencing: sheet.weekCommencing.trim(),
     employee: sheet.employee.trim(),
-    totalHours: sheet.totalHours.trim() || totals.autoHours || '0',
+    totalHours: sheet.totalHours.trim() || totals.autoHours || '0h',
     totalLodge: sheet.totalLodge.trim() || totals.autoLodge || '£0',
     sheet: clonePaperSheet(sheet),
   };
@@ -329,20 +330,56 @@ export function sanitizeDecimal(raw: string): string {
 }
 
 export function sanitizeHoursTyping(raw: string): string {
-  return raw.replace(/,/g, '.').replace(/[^0-9:.]/g, '').slice(0, 8);
+  return raw
+    .replace(/,/g, '.')
+    .replace(/[^0-9.:hminHMIN\s]/g, '')
+    .slice(0, 12);
 }
 
 export function formatPaperDuration(totalMinutes: number): string {
   const safe = Math.max(0, Math.round(totalMinutes));
   const h = Math.floor(safe / 60);
   const m = safe % 60;
-  if (m === 30) return `${h}.5`;
-  return `${h}:${String(m).padStart(2, '0')}`;
+  if (m === 0) return `${h}h`;
+  if (m === 30) return `${h}.5h`;
+  return `${h}h ${m}m`;
+}
+
+export function formatHoursDisplay(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '0h';
+  if (/[hm]/i.test(trimmed)) return trimmed;
+  const mins = parseHoursToMinutes(trimmed);
+  if (mins !== null) return formatPaperDuration(mins);
+  return trimmed;
 }
 
 export function parseHoursToMinutes(value: string): number | null {
   const cleaned = value.trim().replace(/,/g, '.');
   if (!cleaned) return null;
+
+  const hmMatch = /^(\d+(?:\.\d+)?)\s*h\s*(\d{1,2})\s*(?:min|m)?$/i.exec(cleaned);
+  if (hmMatch) {
+    const h = Number(hmMatch[1]);
+    const m = Number(hmMatch[2]);
+    if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || m < 0 || m > 59) return null;
+    return Math.round(h * 60) + m;
+  }
+
+  const hOnlyMatch = /^(\d+(?:\.\d+)?)\s*h$/i.exec(cleaned);
+  if (hOnlyMatch) {
+    const h = Number(hOnlyMatch[1]);
+    if (!Number.isFinite(h) || h < 0) return null;
+    return Math.round(h * 60);
+  }
+
+  const mOnlyMatch = /^(\d{1,4})\s*(?:min|m)$/i.exec(cleaned);
+  if (mOnlyMatch) {
+    const m = Number(mOnlyMatch[1]);
+    if (!Number.isFinite(m) || m < 0) return null;
+    return m;
+  }
+
   if (cleaned.includes(':')) {
     const match = /^(\d{1,3}):(\d{1,2})$/.exec(cleaned);
     if (!match) return null;
@@ -352,6 +389,7 @@ export function parseHoursToMinutes(value: string): number | null {
     if (!Number.isFinite(h) || !Number.isFinite(m) || m > 59) return null;
     return h * 60 + m;
   }
+
   const num = Number(cleaned);
   if (!Number.isFinite(num) || num < 0) return null;
   return Math.round(num * 60);
