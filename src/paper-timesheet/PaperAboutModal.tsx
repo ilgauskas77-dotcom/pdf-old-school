@@ -69,8 +69,9 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
                 to copy.
               </li>
               <li>
-                <strong>Clear a box:</strong> Hold any filled box steady for ~1.5 seconds until the
-                clear confirmation pops up.
+                <strong>Clear a box:</strong> Hold a filled morning or afternoon work box steady for
+                ~1.6 seconds to clear it. For time, lodge or site boxes, tapping places the cursor at
+                the end so Backspace clears it quickly.
               </li>
               <li>
                 <strong>Check & Share:</strong> Tap the signature box to sign, then tap{' '}
