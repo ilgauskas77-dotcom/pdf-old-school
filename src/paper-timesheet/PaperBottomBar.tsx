@@ -19,7 +19,12 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { MondayWeekStepper } from './MondayWeekStepper';
-import { calculatePaperDayHours } from './storage';
+import {
+  calculatePaperDayHours,
+  formatLongDate,
+  getMatchedMondayOffset,
+  getMondayIso,
+} from './storage';
 import type { PaperSheetData } from './types';
 
 export type BottomMenuId = 'week' | 'clear' | 'pdf' | null;
@@ -70,6 +75,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
   onPdfAction,
 }) => {
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [pickMondayOpen, setPickMondayOpen] = useState(false);
   const holdTimerRef = useRef<number | null>(null);
   const holdFiredRef = useRef(false);
   const lastPointerAtRef = useRef(0);
@@ -126,8 +132,16 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
 
   const toggleMenu = (menu: Exclude<BottomMenuId, null>) => {
     setConfirmClearAll(false);
+    setPickMondayOpen(false);
     onSetActiveMenu(activeMenu === menu ? null : menu);
   };
+
+  const selectWeekOffset = (offsetWeeks: number) => {
+    const formatted = formatLongDate(getMondayIso(offsetWeeks));
+    onUpdateSheet({ ...sheet, weekCommencing: formatted }, `W/C set to ${formatted}.`);
+  };
+
+  const matchedWeekOffset = getMatchedMondayOffset(sheet.weekCommencing);
 
   const applyStandardTimes = (longWeek: boolean) => {
     const days = sheet.days.map((row, idx) => {
@@ -162,6 +176,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
           aria-hidden="true"
           onClick={() => {
             setConfirmClearAll(false);
+            setPickMondayOpen(false);
             onSetActiveMenu(null);
           }}
           className="fixed inset-0 z-40 bg-slate-950/35 backdrop-blur-[1px]"
@@ -201,12 +216,77 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                 </button>
               </div>
 
-              <MondayWeekStepper
-                weekCommencing={sheet.weekCommencing}
-                onSelectMonday={(formatted) =>
-                  onUpdateSheet({ ...sheet, weekCommencing: formatted }, `W/C set to ${formatted}.`)
-                }
-              />
+              {pickMondayOpen ? (
+                <div className="flex items-center gap-1.5">
+                  <div className="flex-1 min-w-0">
+                    <MondayWeekStepper
+                      weekCommencing={sheet.weekCommencing}
+                      onSelectMonday={(formatted) =>
+                        onUpdateSheet(
+                          { ...sheet, weekCommencing: formatted },
+                          `W/C set to ${formatted}.`
+                        )
+                      }
+                      onConfirmCenter={() => setPickMondayOpen(false)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPickMondayOpen(false)}
+                    className="min-h-[44px] px-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-900 cursor-pointer shrink-0"
+                  >
+                    Back
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => selectWeekOffset(0)}
+                    className={`min-h-[44px] px-1.5 rounded-xl text-[11px] font-bold leading-tight cursor-pointer transition-colors ${
+                      matchedWeekOffset === 0
+                        ? 'border-2 border-slate-900 bg-white text-slate-950 shadow-xs'
+                        : 'border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    This Week
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectWeekOffset(-1)}
+                    className={`min-h-[44px] px-1.5 rounded-xl text-[11px] font-bold leading-tight cursor-pointer transition-colors ${
+                      matchedWeekOffset === -1
+                        ? 'border-2 border-slate-900 bg-white text-slate-950 shadow-xs'
+                        : 'border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    Last Week
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectWeekOffset(-2)}
+                    className={`min-h-[44px] px-1.5 rounded-xl text-[11px] font-bold leading-tight cursor-pointer transition-colors ${
+                      matchedWeekOffset === -2
+                        ? 'border-2 border-slate-900 bg-white text-slate-950 shadow-xs'
+                        : 'border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    2 Weeks Ago
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPickMondayOpen(true)}
+                    className={`min-h-[44px] px-1.5 rounded-xl text-[11px] font-bold leading-tight flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                      matchedWeekOffset === -3
+                        ? 'border-2 border-slate-900 bg-white text-slate-950 shadow-xs'
+                        : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <Calendar className="w-3.5 h-3.5 shrink-0" />
+                    <span>Pick</span>
+                  </button>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-2">
                 <input

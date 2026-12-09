@@ -15,9 +15,9 @@ interface MondayWeekStepperProps {
 }
 
 function getWeekOffsetLabel(offset: number): string {
-  if (offset === 0) return 'Current week · Mon';
-  if (offset === -1) return 'Last week · Mon';
-  return `${Math.abs(offset)} weeks ago · Mon`;
+  if (offset === 0) return 'This Week';
+  if (offset === -1) return 'Last Week';
+  return `${Math.abs(offset)} Weeks Ago`;
 }
 
 export const MondayWeekStepper: React.FC<MondayWeekStepperProps> = ({
