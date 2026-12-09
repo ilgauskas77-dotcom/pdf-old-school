@@ -1449,15 +1449,31 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                 }`}
               />
 
-              {/* Week Commencing */}
-              <div
+              {/* Week Commencing (Monday-only selector, no manual typing) */}
+              <button
+                type="button"
+                data-paper-focus="basics:week"
+                data-no-doubletap="true"
+                aria-label="Week commencing"
+                title="Choose Monday (up to 3 weeks back)"
+                onPointerDown={(e) =>
+                  handleSheetFieldLongPressStart('weekCommencing', 'Week commencing', e)
+                }
+                onClick={(e) => {
+                  if (!shouldAllowClickFocus()) {
+                    e.preventDefault();
+                    return;
+                  }
+                  setWeekPickerOpen(true);
+                }}
                 style={{
+                  ...inkStyle,
                   left: pctX(363),
                   top: pctY(787),
                   width: pctW(186),
                   height: pctH(20),
                 }}
-                className={`absolute flex items-center ${
+                className={`absolute pl-1.5 pr-1 flex items-center justify-between gap-1 text-left font-semibold tracking-tight cursor-pointer select-none ${cellHighlightClass} ${
                   holdClearKey === 'sheet:weekCommencing'
                     ? 'ring-2 ring-inset ring-rose-500 bg-rose-500/15'
                     : isCellHighlightedMissing('basics:week')
@@ -1465,41 +1481,17 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       : ''
                 }`}
               >
-                <input
-                  type="text"
-                  data-paper-focus="basics:week"
-                  aria-label="Week commencing"
-                  maxLength={40}
-                  value={sheet.weekCommencing}
-                  onPointerDown={(e) =>
-                    handleSheetFieldLongPressStart('weekCommencing', 'Week commencing', e)
-                  }
-                  onFocus={(e) => {
-                    if (!shouldAllowClickFocus()) {
-                      e.currentTarget.blur();
-                      return;
-                    }
-                    handleFieldFocus();
-                  }}
-                  onBlur={handleFieldBlur}
-                  onChange={(e) =>
-                    commitTypingChange({ ...sheet, weekCommencing: e.target.value })
-                  }
-                  placeholder="DD/MM/YYYY"
-                  style={inkStyle}
-                  className={`w-full h-full pl-1.5 pr-6 font-semibold tracking-tight ${placeholderInkClass} ${cellHighlightClass}`}
-                />
-                <button
-                  type="button"
-                  data-no-doubletap="true"
-                  title="Choose Monday (up to 3 weeks back)"
-                  aria-label="Pick week commencing Monday"
-                  onClick={() => setWeekPickerOpen(true)}
-                  className="absolute right-0.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500/70 hover:text-slate-900 hover:bg-sky-500/15 cursor-pointer"
+                <span
+                  className={`truncate ${
+                    sheet.weekCommencing.trim()
+                      ? ''
+                      : 'font-medium italic opacity-45'
+                  }`}
                 >
-                  <Calendar className="w-3 h-3" />
-                </button>
-              </div>
+                  {sheet.weekCommencing.trim() || 'Pick Monday'}
+                </span>
+                <Calendar className="w-3 h-3 text-slate-500/70 shrink-0" />
+              </button>
 
               {/* Foreman Name */}
               <input
