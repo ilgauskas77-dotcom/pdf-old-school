@@ -686,10 +686,10 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
             </span>
           </button>
 
-          {/* 4. Zoom Sheet (Tap: Zoom in <-> out, Hold: Reset 100%) */}
+          {/* 4. Zoom Sheet (Tap: 220% <-> 100%, Hold: 300% Full Screen) */}
           <button
             type="button"
-            title={!isZoomed ? 'Tap: Zoom in' : 'Tap: Zoom out'}
+            title={!isZoomed ? 'Tap: Zoom 220% · Hold: 300% Full Screen' : 'Tap: Zoom 100% · Hold: 300% Full Screen'}
             {...makePressHandlers(
               () => {
                 onSetActiveMenu(null);
@@ -716,18 +716,18 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
             </span>
           </button>
 
-          {/* 5. Tools (Tap) / Saved Work & Sites (Hold) */}
+          {/* 5. Tools (Tap: Saved Work & Sites / Hold: Pay, Theme, Copy & History) */}
           <button
             type="button"
-            title="Tap: Tools · Hold: Saved Work & Sites"
+            title="Tap: Saved Work & Sites · Hold: Pay, Theme & History"
             {...makePressHandlers(
               () => {
                 onSetActiveMenu(null);
-                onOpenTools();
+                onOpenPresets?.();
               },
               () => {
                 onSetActiveMenu(null);
-                onOpenPresets?.();
+                onOpenTools();
               }
             )}
             className={`touch-none select-none [&>*]:pointer-events-none active:scale-95 h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${

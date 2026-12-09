@@ -102,13 +102,14 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
                 Save, Print & Preview.
               </li>
               <li>
-                <strong>Tools:</strong> Tap for <strong>Pay</strong>, <strong>Theme</strong>,{' '}
-                <strong>Copy</strong> & <strong>History</strong>; hold for saved{' '}
-                <strong>Work & Sites</strong> lists.
+                <strong>Zoom:</strong> Pinch with two fingers on the sheet, double-tap any box, tap{' '}
+                <strong>Zoom</strong> (220% ↔ 100%), or hold <strong>Zoom</strong> for 300%
+                full-screen view.
               </li>
               <li>
-                <strong>Zoom:</strong> Pinch with two fingers on the sheet, double-tap any box to
-                zoom right in/out, or tap <strong>Zoom</strong> (100% ↔ 220%).
+                <strong>Tools:</strong> Tap for saved <strong>Work & Sites</strong> lists; hold for{' '}
+                <strong>Pay</strong>, <strong>Theme</strong>, <strong>Copy</strong> &{' '}
+                <strong>History</strong>.
               </li>
             </ul>
           </section>

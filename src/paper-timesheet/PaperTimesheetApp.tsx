@@ -1075,6 +1075,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       }
       const finalPercent = p.lastPercent < 108 ? 100 : Math.round(p.lastPercent);
       if (finalPercent === 100) {
+        setIsFullScreen(false);
         pendingScrollAnchorRef.current = { reset: true };
       } else {
         pendingScrollAnchorRef.current = {
@@ -1179,6 +1180,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     const desk = deskRef.current;
     resetDocZoom();
     if (zoomPercentRef.current > 105) {
+      setIsFullScreen(false);
       pendingScrollAnchorRef.current = { reset: true };
       setZoomPercent(100);
       return;
@@ -1192,14 +1194,23 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     setZoomPercent(220);
   };
 
-  const handleResetZoom = () => {
-    if (document.fullscreenElement && document.exitFullscreen) {
-      Promise.resolve(document.exitFullscreen()).catch(() => {});
-    }
-    setIsFullScreen(false);
-    pendingScrollAnchorRef.current = { reset: true };
-    setZoomPercent(100);
+  const handleMaxZoom = () => {
+    const desk = deskRef.current;
     resetDocZoom();
+    if (isFullScreen && zoomPercentRef.current >= 280) {
+      setIsFullScreen(false);
+      pendingScrollAnchorRef.current = { reset: true };
+      setZoomPercent(100);
+      return;
+    }
+    setIsFullScreen(true);
+    pendingScrollAnchorRef.current = {
+      normX: 0.36,
+      normY: 0.34,
+      screenOffsetX: (desk?.clientWidth ?? 360) / 2,
+      screenOffsetY: (desk?.clientHeight ?? 520) / 2,
+    };
+    setZoomPercent(300);
   };
 
   const handleDeskPointerDownCapture = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -1269,6 +1280,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       const desk = deskRef.current;
       if (!sheetEl || !desk) return;
       if (zoomPercentRef.current > 105) {
+        setIsFullScreen(false);
         pendingScrollAnchorRef.current = { reset: true };
         setZoomPercent(100);
       } else {
@@ -1352,6 +1364,14 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
 
   const handleJumpToMissing = useCallback((item: PaperMissingItem) => {
     setShowMissingHighlights(true);
+    if (item.kind === 'signature') {
+      setSignatureOpen(true);
+      return;
+    }
+    if (item.kind === 'basics' && item.target === 'week') {
+      setWeekPickerOpen(true);
+      return;
+    }
     let focusKey = item.key;
     if (item.kind === 'day' && typeof item.day === 'number') {
       const targetField =
@@ -2147,16 +2167,16 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         toolsOpen={toolsOpen}
         onOpenTools={() => {
           setCheckOpen(false);
-          if (presetsOpen) {
-            setPresetsOpen(false);
-            return;
-          }
+          setPresetsOpen(false);
           setToolsOpen((v) => !v);
         }}
         presetsOpen={presetsOpen}
         onOpenPresets={() => {
           setCheckOpen(false);
-          setToolsOpen(false);
+          if (toolsOpen) {
+            setToolsOpen(false);
+            return;
+          }
           setPresetsInitialFocus(lastFocusedCellRef.current);
           setPresetsOpen((v) => !v);
         }}
@@ -2169,7 +2189,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         onResetZoom={() => {
           setCheckOpen(false);
           setPresetsOpen(false);
-          handleResetZoom();
+          handleMaxZoom();
         }}
         pdfBusy={pdfBusy}
         missingCount={missingItems.length}
