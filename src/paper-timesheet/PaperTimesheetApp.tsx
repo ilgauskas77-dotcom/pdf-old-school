@@ -81,7 +81,7 @@ type ClearCellTarget = {
 };
 
 const DRAG_HOLD_MS = 280;
-const CLEAR_HOLD_EXTRA_MS = 1320; // 280ms + 1320ms = 1.6s total steady hold to clear
+const CLEAR_HOLD_EXTRA_MS = 820; // 280ms + 820ms = 1.1s total steady hold to clear
 
 const DAY_FIELD_LABELS: Record<keyof PaperDayRow, string> = {
   start: 'Start time',
@@ -95,6 +95,10 @@ const DAY_FIELD_LABELS: Record<keyof PaperDayRow, string> = {
 
 function isWorkField(field: keyof PaperDayRow): boolean {
   return field === 'amWork' || field === 'pmWork';
+}
+
+function isClearHoldField(field: keyof PaperDayRow): boolean {
+  return field === 'location' || field === 'amWork' || field === 'pmWork';
 }
 
 function canDragCopyTo(sourceField: keyof PaperDayRow, targetField: keyof PaperDayRow): boolean {
@@ -866,7 +870,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         return;
       }
       beginDragFill(dayIndex, field, latestRaw);
-      if (isWorkField(field)) {
+      if (isClearHoldField(field)) {
         const label = `${PAPER_DAYS[dayIndex]} · ${DAY_FIELD_LABELS[field]}`;
         startHoldClearCountdown(label, () => {
           const currentRaw = sheetRef.current.days[dayIndex]?.[field] ?? '';
@@ -1588,7 +1592,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                 </span>
                 {clearHoldArming && (
                   <span
-                    className={`absolute bottom-0 left-0 right-0 h-[3px] bg-rose-500 origin-left transition-transform duration-[1320ms] ease-linear ${
+                    className={`absolute bottom-0 left-0 right-0 h-[3px] bg-rose-500 origin-left transition-transform duration-[820ms] ease-linear ${
                       clearHoldArming.active ? 'scale-x-100' : 'scale-x-0'
                     }`}
                   />
@@ -1954,7 +1958,11 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       }}
                       boxClassName="bg-transparent hover:bg-sky-500/[0.06] transition-colors px-[2px] py-0.5"
                       textClassName="font-normal tracking-[-0.015em]"
-                      isMissing={isCellHighlightedMissing(`day:${i}:location`)}
+                      isMissing={
+                        isCellHighlightedMissing(`day:${i}:location`) ||
+                        (pendingClearTarget?.dayIndex === i &&
+                          pendingClearTarget?.field === 'location')
+                      }
                       isDragSource={locState.isSource}
                       isDragTarget={locState.isTarget}
                       dragPreviewText={dragFill?.sourceValue ?? null}
