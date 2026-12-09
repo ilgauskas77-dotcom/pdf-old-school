@@ -69,8 +69,8 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
                 to copy.
               </li>
               <li>
-                <strong>Clear a box:</strong> Tap any filled box and tap <strong>Clear</strong> above
-                the keyboard or bar (tap <strong>Undo</strong> if cleared by mistake).
+                <strong>Clear a box:</strong> Hold any filled box steady for ~1.5 seconds until the
+                clear confirmation pops up.
               </li>
               <li>
                 <strong>Check & Share:</strong> Tap the signature box to sign, then tap{' '}
