@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { MondayWeekStepper } from './MondayWeekStepper';
 import {
+  blankPaperRow,
   calculatePaperDayHours,
   formatLongDate,
   getMatchedMondayOffset,
@@ -174,11 +175,25 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
 
   const applyStandardTimes = (longWeek: boolean) => {
     const days = sheet.days.map((row, idx) => {
-      const worked = longWeek || idx < 5;
-      if (!worked) return row;
-      const start = '07:30';
-      const finish = '17:00';
-      const lodge = longWeek ? (idx < 6 ? '£50' : row.lodge) : idx < 5 ? '£50' : row.lodge;
+      if (longWeek) {
+        const start = '07:00';
+        const finish = '19:00';
+        return {
+          ...row,
+          start,
+          finish,
+          lodge: '£50',
+          hours: calculatePaperDayHours(start, finish),
+        };
+      }
+
+      if (idx >= 5) {
+        return blankPaperRow();
+      }
+
+      const start = '07:00';
+      const finish = idx < 4 ? '19:00' : '16:30';
+      const lodge = idx < 4 ? '£50' : '';
       return {
         ...row,
         start,
@@ -187,10 +202,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
         hours: calculatePaperDayHours(start, finish),
       };
     });
-    onUpdateSheet(
-      { ...sheet, days },
-      longWeek ? 'Filled Long week Mon–Sun hours & £50 lodge.' : 'Filled Standard week Mon–Fri hours & £50 lodge.'
-    );
+    onUpdateSheet({ ...sheet, totalLodge: '', totalHours: '', days });
     onSetActiveMenu(null);
   };
 
