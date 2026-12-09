@@ -183,6 +183,7 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
 }) => {
   const ref = useRef<HTMLTextAreaElement | null>(null);
   const justFocusedRef = useRef(0);
+  const [isFocused, setIsFocused] = useState(false);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -205,6 +206,7 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
         const el = ref.current;
         if (!el) return;
         const wasFocused = document.activeElement === el;
+        el.style.pointerEvents = 'auto';
         el.focus();
         if (caretAtEndOnFocus && !wasFocused) {
           moveCaretToEnd(el);
@@ -241,6 +243,7 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
               e.currentTarget.blur();
               return;
             }
+            setIsFocused(true);
             if (caretAtEndOnFocus) {
               justFocusedRef.current = Date.now();
               moveCaretToEnd(e.currentTarget);
@@ -253,12 +256,113 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
               moveCaretToEnd(e.currentTarget);
             }
           }}
-          onBlur={onBlurEdit}
+          onBlur={(e) => {
+            setIsFocused(false);
+            e.currentTarget.style.pointerEvents = '';
+            onBlurEdit();
+          }}
           onChange={(e) => onChange(e.target.value)}
           style={textStyle}
-          className={`w-full max-h-full bg-transparent resize-none overflow-y-auto focus:outline-none text-left ${textClassName}`}
+          className={`w-full max-h-full bg-transparent resize-none overflow-y-auto focus:outline-none text-left ${
+            isFocused ? 'pointer-events-auto' : 'pointer-events-none'
+          } ${textClassName}`}
         />
       )}
+    </div>
+  );
+};
+
+interface TapToFocusPaperInputProps {
+  cellKey: string;
+  focusKey: string;
+  inputMode: 'numeric' | 'decimal' | 'text';
+  ariaLabel: string;
+  maxLength: number;
+  value: string;
+  onFocusEdit: () => void;
+  onBlurEdit: () => void;
+  onChange: (value: string) => void;
+  boxStyle: React.CSSProperties;
+  textStyle: React.CSSProperties;
+  boxHighlightClass: string;
+  inputClassName: string;
+  onCellPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
+  shouldAllowClickFocus: () => boolean;
+}
+
+const TapToFocusPaperInput: React.FC<TapToFocusPaperInputProps> = ({
+  cellKey,
+  focusKey,
+  inputMode,
+  ariaLabel,
+  maxLength,
+  value,
+  onFocusEdit,
+  onBlurEdit,
+  onChange,
+  boxStyle,
+  textStyle,
+  boxHighlightClass,
+  inputClassName,
+  onCellPointerDown,
+  shouldAllowClickFocus,
+}) => {
+  const ref = useRef<HTMLInputElement | null>(null);
+  const [isFocused, setIsFocused] = useState(false);
+
+  return (
+    <div
+      data-paper-cell={cellKey}
+      onPointerDown={onCellPointerDown}
+      onClick={(e) => {
+        if (!shouldAllowClickFocus()) {
+          e.preventDefault();
+          return;
+        }
+        const el = ref.current;
+        if (!el) return;
+        el.style.pointerEvents = 'auto';
+        el.focus();
+        moveCaretToEnd(el);
+      }}
+      style={boxStyle}
+      className={`group/cell absolute overflow-hidden cursor-text ${boxHighlightClass}`}
+    >
+      <input
+        ref={ref}
+        type="text"
+        data-paper-focus={focusKey}
+        inputMode={inputMode}
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        aria-label={ariaLabel}
+        maxLength={maxLength}
+        value={value}
+        onFocus={(e) => {
+          if (!shouldAllowClickFocus()) {
+            e.currentTarget.blur();
+            return;
+          }
+          setIsFocused(true);
+          moveCaretToEnd(e.currentTarget);
+          onFocusEdit();
+        }}
+        onClick={(e) => moveCaretToEnd(e.currentTarget)}
+        onBlur={(e) => {
+          setIsFocused(false);
+          e.currentTarget.style.pointerEvents = '';
+          onBlurEdit();
+        }}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+        style={textStyle}
+        className={`w-full h-full px-1 text-center tabular-nums font-normal ${
+          isFocused ? 'pointer-events-auto' : 'pointer-events-none'
+        } ${inputClassName}`}
+      />
     </div>
   );
 };
@@ -1668,16 +1772,24 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                     )}
 
                     {/* Start */}
-                    <div
-                      data-paper-cell={startState.key}
-                      onPointerDown={(e) => handleCellLongPressStart(i, 'start', row.start, e)}
-                      style={{
+                    <TapToFocusPaperInput
+                      cellKey={startState.key}
+                      focusKey={`day:${i}:start`}
+                      inputMode="numeric"
+                      ariaLabel={`${dayName} start`}
+                      maxLength={5}
+                      value={row.start}
+                      onFocusEdit={handleFieldFocus}
+                      onBlurEdit={() => handleTimeBlur(i, 'start')}
+                      onChange={(val) => handleTimeChange(i, 'start', val)}
+                      boxStyle={{
                         left: pctX(COLS[1]),
                         top: topCss,
                         width: pctW(COLS[2] - COLS[1]),
                         height: heightCss,
                       }}
-                      className={`group/cell absolute overflow-hidden ${
+                      textStyle={inkStyle}
+                      boxHighlightClass={
                         startState.isSource
                           ? 'ring-2 ring-inset ring-sky-600 bg-sky-500/15'
                           : startState.isTarget
@@ -1685,48 +1797,31 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                             : isCellHighlightedMissing(`day:${i}:start`)
                               ? missingCellClass
                               : ''
-                      }`}
-                    >
-                      <input
-                        type="text"
-                        data-paper-focus={`day:${i}:start`}
-                        inputMode="numeric"
-                        autoComplete="off"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        aria-label={`${dayName} start`}
-                        maxLength={5}
-                        value={row.start}
-                        onFocus={(e) => {
-                          if (!shouldAllowClickFocus()) {
-                            e.currentTarget.blur();
-                            return;
-                          }
-                          moveCaretToEnd(e.currentTarget);
-                          handleFieldFocus();
-                        }}
-                        onClick={(e) => moveCaretToEnd(e.currentTarget)}
-                        onChange={(e) => handleTimeChange(i, 'start', e.target.value)}
-                        onBlur={() => handleTimeBlur(i, 'start')}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') e.currentTarget.blur();
-                        }}
-                        style={inkStyle}
-                        className={`w-full h-full px-1 text-center tabular-nums font-normal ${cellHighlightClass}`}
-                      />
-                    </div>
+                      }
+                      inputClassName={cellHighlightClass}
+                      onCellPointerDown={(e) => handleCellLongPressStart(i, 'start', row.start, e)}
+                      shouldAllowClickFocus={shouldAllowClickFocus}
+                    />
 
                     {/* Finish */}
-                    <div
-                      data-paper-cell={finishState.key}
-                      onPointerDown={(e) => handleCellLongPressStart(i, 'finish', row.finish, e)}
-                      style={{
+                    <TapToFocusPaperInput
+                      cellKey={finishState.key}
+                      focusKey={`day:${i}:finish`}
+                      inputMode="numeric"
+                      ariaLabel={`${dayName} finish`}
+                      maxLength={5}
+                      value={row.finish}
+                      onFocusEdit={handleFieldFocus}
+                      onBlurEdit={() => handleTimeBlur(i, 'finish')}
+                      onChange={(val) => handleTimeChange(i, 'finish', val)}
+                      boxStyle={{
                         left: pctX(COLS[2]),
                         top: topCss,
                         width: pctW(COLS[3] - COLS[2]),
                         height: heightCss,
                       }}
-                      className={`group/cell absolute overflow-hidden ${
+                      textStyle={inkStyle}
+                      boxHighlightClass={
                         finishState.isSource
                           ? 'ring-2 ring-inset ring-sky-600 bg-sky-500/15'
                           : finishState.isTarget
@@ -1734,91 +1829,52 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                             : isCellHighlightedMissing(`day:${i}:finish`)
                               ? missingCellClass
                               : ''
-                      }`}
-                    >
-                      <input
-                        type="text"
-                        data-paper-focus={`day:${i}:finish`}
-                        inputMode="numeric"
-                        autoComplete="off"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        aria-label={`${dayName} finish`}
-                        maxLength={5}
-                        value={row.finish}
-                        onFocus={(e) => {
-                          if (!shouldAllowClickFocus()) {
-                            e.currentTarget.blur();
-                            return;
-                          }
-                          moveCaretToEnd(e.currentTarget);
-                          handleFieldFocus();
-                        }}
-                        onClick={(e) => moveCaretToEnd(e.currentTarget)}
-                        onChange={(e) => handleTimeChange(i, 'finish', e.target.value)}
-                        onBlur={() => handleTimeBlur(i, 'finish')}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') e.currentTarget.blur();
-                        }}
-                        style={inkStyle}
-                        className={`w-full h-full px-1 text-center tabular-nums font-normal ${cellHighlightClass}`}
-                      />
-                    </div>
+                      }
+                      inputClassName={cellHighlightClass}
+                      onCellPointerDown={(e) => handleCellLongPressStart(i, 'finish', row.finish, e)}
+                      shouldAllowClickFocus={shouldAllowClickFocus}
+                    />
 
                     {/* Lodge */}
-                    <div
-                      data-paper-cell={lodgeState.key}
-                      onPointerDown={(e) => handleCellLongPressStart(i, 'lodge', row.lodge, e)}
-                      style={{
+                    <TapToFocusPaperInput
+                      cellKey={lodgeState.key}
+                      focusKey={`day:${i}:lodge`}
+                      inputMode="decimal"
+                      ariaLabel={`${dayName} lodge`}
+                      maxLength={10}
+                      value={row.lodge}
+                      onFocusEdit={handleFieldFocus}
+                      onBlurEdit={() => {
+                        handleFieldBlur();
+                        const formatted = formatLodgeOnBlur(row.lodge);
+                        if (formatted !== row.lodge) {
+                          const days = sheetRef.current.days.map((r, idx) =>
+                            idx === i ? { ...r, lodge: formatted } : r
+                          );
+                          const nextSheet = { ...sheetRef.current, days };
+                          setSheet(nextSheet);
+                          savePaperAppSheet(nextSheet);
+                        }
+                      }}
+                      onChange={(val) => updateDayField(i, 'lodge', sanitizeLodgeTyping(val))}
+                      boxStyle={{
                         left: pctX(COLS[3]),
                         top: topCss,
                         width: pctW(COLS[4] - COLS[3]),
                         height: heightCss,
                       }}
-                      className={`group/cell absolute overflow-hidden ${
+                      textStyle={inkStyle}
+                      boxHighlightClass={
                         lodgeState.isSource
                           ? 'ring-2 ring-inset ring-sky-600 bg-sky-500/15'
                           : lodgeState.isTarget
                             ? 'ring-2 ring-inset ring-sky-500 bg-sky-500/20'
                             : ''
-                      }`}
-                    >
-                      <input
-                        type="text"
-                        data-paper-focus={`day:${i}:lodge`}
-                        inputMode="decimal"
-                        autoComplete="off"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        aria-label={`${dayName} lodge`}
-                        maxLength={10}
-                        value={row.lodge}
-                        onFocus={(e) => {
-                          if (!shouldAllowClickFocus()) {
-                            e.currentTarget.blur();
-                            return;
-                          }
-                          moveCaretToEnd(e.currentTarget);
-                          handleFieldFocus();
-                        }}
-                        onClick={(e) => moveCaretToEnd(e.currentTarget)}
-                        onBlur={() => {
-                          handleFieldBlur();
-                          const formatted = formatLodgeOnBlur(row.lodge);
-                          if (formatted !== row.lodge) {
-                            const days = sheetRef.current.days.map((r, idx) =>
-                              idx === i ? { ...r, lodge: formatted } : r
-                            );
-                            const nextSheet = { ...sheetRef.current, days };
-                            setSheet(nextSheet);
-                            savePaperAppSheet(nextSheet);
-                          }
-                        }}
-                        onChange={(e) => updateDayField(i, 'lodge', sanitizeLodgeTyping(e.target.value))}
-                        style={inkStyle}
-                        className={`w-full h-full px-1 text-center tabular-nums font-normal ${cellHighlightClass}`}
-                      />
-                    </div>
+                      }
+                      inputClassName={cellHighlightClass}
+                      onCellPointerDown={(e) => handleCellLongPressStart(i, 'lodge', row.lodge, e)}
+                      shouldAllowClickFocus={shouldAllowClickFocus}
+                    />
 
                     {/* Hours (auto-calculated from Start & Finish, read-only) */}
                     <div
@@ -2079,7 +2135,10 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         sheet={sheet}
         activeMenu={activeMenu}
         onSetActiveMenu={(menu) => {
-          if (menu !== null) setToolsOpen(false);
+          if (menu !== null) {
+            setToolsOpen(false);
+            setCheckOpen(false);
+          }
           setActiveMenu(menu);
         }}
         undoCount={undoCount}
@@ -2091,15 +2150,25 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         onClearSignature={handleClearSignature}
         onClearAll={handleClearAll}
         toolsOpen={toolsOpen}
-        onOpenTools={() => setToolsOpen((v) => !v)}
+        onOpenTools={() => {
+          setCheckOpen(false);
+          setToolsOpen((v) => !v);
+        }}
         zoomPercent={zoomPercent}
-        onToggleZoom={handleToggleZoom}
-        onResetZoom={handleResetZoom}
+        onToggleZoom={() => {
+          setCheckOpen(false);
+          handleToggleZoom();
+        }}
+        onResetZoom={() => {
+          setCheckOpen(false);
+          handleResetZoom();
+        }}
         pdfBusy={pdfBusy}
         missingCount={missingItems.length}
+        checkOpen={checkOpen}
         onOpenCheck={() => {
           setShowMissingHighlights(true);
-          setCheckOpen(true);
+          setCheckOpen((v) => !v);
         }}
         onPdfAction={handlePdfAction}
       />

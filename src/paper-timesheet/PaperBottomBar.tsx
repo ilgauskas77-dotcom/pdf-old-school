@@ -48,6 +48,7 @@ interface PaperBottomBarProps {
   onResetZoom: () => void;
   pdfBusy: boolean;
   missingCount: number;
+  checkOpen?: boolean;
   onOpenCheck: () => void;
   onPdfAction: (action: 'send' | 'save' | 'print' | 'preview') => void;
 }
@@ -71,6 +72,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
   onResetZoom,
   pdfBusy,
   missingCount,
+  checkOpen = false,
   onOpenCheck,
   onPdfAction,
 }) => {
@@ -603,7 +605,9 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                       activeMenu === 'pdf' ? 'ring-2 ring-emerald-300 dark:ring-emerald-400' : ''
                     }`
                   : `bg-amber-500 hover:bg-amber-400 text-slate-950 ${
-                      activeMenu === 'pdf' ? 'ring-2 ring-amber-300 dark:ring-amber-200' : ''
+                      activeMenu === 'pdf' || checkOpen
+                        ? 'ring-2 ring-amber-300 dark:ring-amber-200'
+                        : ''
                     }`
               }`}
             >
