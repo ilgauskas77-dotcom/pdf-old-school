@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Calendar, Info, Loader2, Lock, LogOut, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowRight, Calendar, Info, Loader2, Lock, LogOut, Trash2, X } from 'lucide-react';
 import { PaperAboutModal } from './PaperAboutModal';
 import { PaperBottomBar, type BottomMenuId } from './PaperBottomBar';
 import { PaperCheckModal } from './PaperCheckModal';
@@ -62,6 +62,7 @@ interface DragFillState {
   sourceValue: string;
   visitedKeys: string[];
   startedFromHandle?: boolean;
+  handleDirection?: 'down' | 'right';
 }
 
 type ClearCellTarget =
@@ -137,9 +138,11 @@ interface CenteredPaperTextareaProps {
   isDragTarget: boolean;
   isHoldClearing?: boolean;
   dragPreviewText: string | null;
-  onStartHandleDrag: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  showDownHandle?: boolean;
+  onStartDownHandle: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  onStartRightHandle?: (e: React.PointerEvent<HTMLButtonElement>) => void;
   onCellPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
-  shouldAllowClickFocus: () => boolean;
+  shouldAllowClickFocus: (focusKey?: string) => boolean;
 }
 
 const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
@@ -160,7 +163,9 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
   isDragTarget,
   isHoldClearing = false,
   dragPreviewText,
-  onStartHandleDrag,
+  showDownHandle = true,
+  onStartDownHandle,
+  onStartRightHandle,
   onCellPointerDown,
   shouldAllowClickFocus,
 }) => {
@@ -180,7 +185,7 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
       data-paper-cell={cellKey}
       onPointerDown={onCellPointerDown}
       onClick={(e) => {
-        if (!shouldAllowClickFocus()) {
+        if (!shouldAllowClickFocus(focusKey)) {
           e.preventDefault();
           return;
         }
@@ -215,7 +220,7 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
           maxLength={maxLength}
           value={value}
           onFocus={(e) => {
-            if (!shouldAllowClickFocus()) {
+            if (!shouldAllowClickFocus(focusKey)) {
               e.currentTarget.blur();
               return;
             }
@@ -228,17 +233,35 @@ const CenteredPaperTextarea: React.FC<CenteredPaperTextareaProps> = ({
         />
       )}
 
-      {value.trim().length > 0 && !isDragTarget && (
+      {showDownHandle && value.trim().length > 0 && !isDragTarget && (
         <button
           type="button"
           tabIndex={-1}
           data-no-doubletap="true"
-          aria-label={`Drag to copy ${ariaLabel}`}
-          title="Drag across cells to copy"
-          onPointerDown={onStartHandleDrag}
-          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
+          aria-label={`Copy ${ariaLabel} down`}
+          title="Tap to copy down or drag across cells"
+          onPointerDown={onStartDownHandle}
+          className="absolute bottom-0 left-1/2 -translate-x-1/2 px-5 pt-2 pb-0.5 touch-none cursor-pointer z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
         >
-          <span className="block w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[3px] bg-sky-600 border border-white shadow-xs" />
+          <span className="flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-600 border border-white text-white shadow-xs">
+            <ArrowDown className="w-2.5 h-2.5 stroke-[2.75]" />
+          </span>
+        </button>
+      )}
+
+      {onStartRightHandle && value.trim().length > 0 && !isDragTarget && (
+        <button
+          type="button"
+          tabIndex={-1}
+          data-no-doubletap="true"
+          aria-label={`Copy ${ariaLabel} right`}
+          title="Tap to copy to afternoon or drag across cells"
+          onPointerDown={onStartRightHandle}
+          className="absolute right-0 top-1/2 -translate-y-1/2 pl-3.5 pr-0.5 py-2.5 touch-none cursor-pointer z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
+        >
+          <span className="flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-600 border border-white text-white shadow-xs">
+            <ArrowRight className="w-2.5 h-2.5 stroke-[2.75]" />
+          </span>
         </button>
       )}
     </div>
@@ -295,6 +318,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   const holdClearKeyRef = useRef<string | null>(null);
   const [pendingClearTarget, setPendingClearTarget] = useState<ClearCellTarget | null>(null);
   const suppressClickUntilRef = useRef(0);
+  const programmaticFocusKeyRef = useRef<string | null>(null);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const deskRef = useRef<HTMLDivElement | null>(null);
@@ -541,12 +565,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       if (i !== dayIndex) return row;
       const nextStart = field === 'start' ? val : row.start;
       const nextFinish = field === 'finish' ? val : row.finish;
-      let nextHours = row.hours;
-      if (timeToMinutes(nextStart) !== null && timeToMinutes(nextFinish) !== null) {
-        nextHours = calculatePaperDayHours(nextStart, nextFinish);
-      } else if (val === '' && row.hours === calculatePaperDayHours(row.start, row.finish)) {
-        nextHours = '';
-      }
+      const nextHours = calculatePaperDayHours(nextStart, nextFinish);
       return { ...row, [field]: val, hours: nextHours };
     });
     commitTypingChange({ ...sheetRef.current, days });
@@ -559,26 +578,24 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     const formatted = formatTimeOnBlur(row[field]);
     const nextStart = field === 'start' ? formatted : row.start;
     const nextFinish = field === 'finish' ? formatted : row.finish;
-    const bothValid = timeToMinutes(nextStart) !== null && timeToMinutes(nextFinish) !== null;
-    const changed = formatted !== row[field];
-    if (!changed && !(bothValid && !row.hours)) return;
+    const nextHours = calculatePaperDayHours(nextStart, nextFinish);
+    if (formatted === row[field] && nextHours === row.hours) return;
 
-    const days = sheetRef.current.days.map((r, i) => {
-      if (i !== dayIndex) return r;
-      let nextHours = r.hours;
-      if (bothValid && (changed || !r.hours)) {
-        nextHours = calculatePaperDayHours(nextStart, nextFinish);
-      } else if (!formatted && r.hours === calculatePaperDayHours(r.start, r.finish)) {
-        nextHours = '';
-      }
-      return { ...r, [field]: formatted, hours: nextHours };
-    });
+    const days = sheetRef.current.days.map((r, i) =>
+      i === dayIndex ? { ...r, [field]: formatted, hours: nextHours } : r
+    );
     const nextSheet = { ...sheetRef.current, days };
     setSheet(nextSheet);
     savePaperAppSheet(nextSheet);
   };
 
-  const shouldAllowClickFocus = useCallback(() => Date.now() >= suppressClickUntilRef.current, []);
+  const shouldAllowClickFocus = useCallback((focusKey?: string) => {
+    if (focusKey && programmaticFocusKeyRef.current === focusKey) {
+      programmaticFocusKeyRef.current = null;
+      return true;
+    }
+    return Date.now() >= suppressClickUntilRef.current;
+  }, []);
 
   // Drag-to-copy across cells & hold-to-clear with confirmation
   const cancelHoldClear = useCallback(() => {
@@ -625,10 +642,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         const days = current.days.map((row, idx) => {
           if (idx !== target.dayIndex) return row;
           const nextRow = { ...row, [target.field]: '' };
-          if (
-            (target.field === 'start' || target.field === 'finish') &&
-            row.hours === calculatePaperDayHours(row.start, row.finish)
-          ) {
+          if (target.field === 'start' || target.field === 'finish') {
             nextRow.hours = '';
           }
           return nextRow;
@@ -650,12 +664,13 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     dayIndex: number,
     field: keyof PaperDayRow,
     value: string,
-    startedFromHandle = true
+    startedFromHandle = true,
+    handleDirection?: 'down' | 'right'
   ) => {
     const rawValue = sheetRef.current.days[dayIndex]?.[field] ?? value;
     if (!rawValue.trim()) return;
     cancelPendingLongPress();
-    if (document.activeElement instanceof HTMLElement) {
+    if (!startedFromHandle && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
     window.getSelection()?.removeAllRanges();
@@ -687,6 +702,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       sourceValue: resolvedValue,
       visitedKeys: [sourceKey],
       startedFromHandle,
+      handleDirection,
     };
     dragFillRef.current = initial;
     setDragFill(initial);
@@ -804,6 +820,9 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
 
       if (!active.visitedKeys.includes(cellAttr)) {
         cancelHoldClear();
+        if (active.startedFromHandle && document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
         const nextState: DragFillState = {
           ...active,
           visitedKeys: [...active.visitedKeys, cellAttr],
@@ -826,15 +845,41 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       dragFillRef.current = null;
       setDragFill(null);
 
-      const targets = active.visitedKeys.filter((k) => k !== active.sourceKey);
-      if (!targets.length) {
-        return;
-      }
-
-      const copyValue = normalizeCellValue(active.sourceField, active.sourceValue);
       const [sourceDayStr] = active.sourceKey.split(':');
       const sourceDayIdx = Number(sourceDayStr);
 
+      let targets = active.visitedKeys.filter((k) => k !== active.sourceKey);
+      let focusAfterKey: string | null = null;
+      let customNotice: string | undefined;
+
+      if (!targets.length) {
+        if (
+          active.startedFromHandle &&
+          active.handleDirection === 'down' &&
+          Number.isInteger(sourceDayIdx) &&
+          sourceDayIdx >= 0 &&
+          sourceDayIdx < 6
+        ) {
+          targets = [`${sourceDayIdx + 1}:${active.sourceField}`];
+          focusAfterKey = `day:${sourceDayIdx + 1}:${active.sourceField}`;
+          customNotice = `Copied down to ${PAPER_DAYS[sourceDayIdx + 1]}.`;
+        } else if (
+          active.startedFromHandle &&
+          active.handleDirection === 'right' &&
+          Number.isInteger(sourceDayIdx) &&
+          sourceDayIdx >= 0 &&
+          sourceDayIdx <= 6 &&
+          active.sourceField === 'amWork'
+        ) {
+          targets = [`${sourceDayIdx}:pmWork`];
+          focusAfterKey = `day:${sourceDayIdx}:pmWork`;
+          customNotice = `Copied to ${PAPER_DAYS[sourceDayIdx]} afternoon.`;
+        } else {
+          return;
+        }
+      }
+
+      const copyValue = normalizeCellValue(active.sourceField, active.sourceValue);
       const currentSheet = sheetRef.current;
       const days = currentSheet.days.map((row) => ({ ...row }));
       if (Number.isInteger(sourceDayIdx) && sourceDayIdx >= 0 && sourceDayIdx <= 6) {
@@ -868,8 +913,16 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
 
       commitSheetWithHistory(
         { ...currentSheet, days },
-        `Copied to ${targets.length} ${targets.length === 1 ? 'cell' : 'cells'}.`
+        customNotice ?? `Copied to ${targets.length} ${targets.length === 1 ? 'cell' : 'cells'}.`
       );
+
+      if (focusAfterKey) {
+        programmaticFocusKeyRef.current = focusAfterKey;
+        const nextEl = rootRef.current?.querySelector(
+          `[data-paper-focus="${focusAfterKey}"]`
+        ) as HTMLElement | null;
+        nextEl?.focus({ preventScroll: true });
+      }
     };
 
     const cancelDrag = () => {
@@ -1208,7 +1261,13 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     setShowMissingHighlights(true);
     let focusKey = item.key;
     if (item.kind === 'day' && typeof item.day === 'number') {
-      focusKey = `day:${item.day}:${item.field ?? 'start'}`;
+      const targetField =
+        item.field === 'hours'
+          ? !sheetRef.current.days[item.day]?.start.trim()
+            ? 'start'
+            : 'finish'
+          : (item.field ?? 'start');
+      focusKey = `day:${item.day}:${targetField}`;
     }
     window.setTimeout(() => {
       const target = rootRef.current?.querySelector(
@@ -1697,7 +1756,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         maxLength={5}
                         value={row.start}
                         onFocus={(e) => {
-                          if (!shouldAllowClickFocus()) {
+                          if (!shouldAllowClickFocus(`day:${i}:start`)) {
                             e.currentTarget.blur();
                             return;
                           }
@@ -1711,20 +1770,23 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         style={inkStyle}
                         className={`w-full h-full px-1 text-center tabular-nums font-normal ${cellHighlightClass}`}
                       />
-                      {row.start.trim().length > 0 && !startState.isTarget && (
+                      {i < 6 && row.start.trim().length > 0 && !startState.isTarget && (
                         <button
                           type="button"
                           tabIndex={-1}
                           data-no-doubletap="true"
-                          aria-label={`Drag to copy ${dayName} start`}
+                          aria-label={`Copy ${dayName} start down`}
+                          title="Tap to copy down or drag across cells"
                           onPointerDown={(e) => {
                             e.stopPropagation();
                             e.preventDefault();
-                            beginDragFill(i, 'start', row.start);
+                            beginDragFill(i, 'start', row.start, true, 'down');
                           }}
-                          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
+                          className="absolute inset-x-0 bottom-0 flex justify-center pt-2.5 pb-0.5 touch-none cursor-pointer z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
                         >
-                          <span className="block w-2 h-2 rounded-[2px] bg-sky-600 border border-white shadow-xs" />
+                          <span className="flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-600 border border-white text-white shadow-xs">
+                            <ArrowDown className="w-2.5 h-2.5 stroke-[2.75]" />
+                          </span>
                         </button>
                       )}
                     </div>
@@ -1760,7 +1822,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         maxLength={5}
                         value={row.finish}
                         onFocus={(e) => {
-                          if (!shouldAllowClickFocus()) {
+                          if (!shouldAllowClickFocus(`day:${i}:finish`)) {
                             e.currentTarget.blur();
                             return;
                           }
@@ -1774,20 +1836,23 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         style={inkStyle}
                         className={`w-full h-full px-1 text-center tabular-nums font-normal ${cellHighlightClass}`}
                       />
-                      {row.finish.trim().length > 0 && !finishState.isTarget && (
+                      {i < 6 && row.finish.trim().length > 0 && !finishState.isTarget && (
                         <button
                           type="button"
                           tabIndex={-1}
                           data-no-doubletap="true"
-                          aria-label={`Drag to copy ${dayName} finish`}
+                          aria-label={`Copy ${dayName} finish down`}
+                          title="Tap to copy down or drag across cells"
                           onPointerDown={(e) => {
                             e.stopPropagation();
                             e.preventDefault();
-                            beginDragFill(i, 'finish', row.finish);
+                            beginDragFill(i, 'finish', row.finish, true, 'down');
                           }}
-                          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
+                          className="absolute inset-x-0 bottom-0 flex justify-center pt-2.5 pb-0.5 touch-none cursor-pointer z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
                         >
-                          <span className="block w-2 h-2 rounded-[2px] bg-sky-600 border border-white shadow-xs" />
+                          <span className="flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-600 border border-white text-white shadow-xs">
+                            <ArrowDown className="w-2.5 h-2.5 stroke-[2.75]" />
+                          </span>
                         </button>
                       )}
                     </div>
@@ -1821,7 +1886,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         maxLength={10}
                         value={row.lodge}
                         onFocus={(e) => {
-                          if (!shouldAllowClickFocus()) {
+                          if (!shouldAllowClickFocus(`day:${i}:lodge`)) {
                             e.currentTarget.blur();
                             return;
                           }
@@ -1843,63 +1908,42 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                         style={inkStyle}
                         className={`w-full h-full px-1 text-center tabular-nums font-normal ${cellHighlightClass}`}
                       />
-                      {row.lodge.trim().length > 0 && !lodgeState.isTarget && (
+                      {i < 6 && row.lodge.trim().length > 0 && !lodgeState.isTarget && (
                         <button
                           type="button"
                           tabIndex={-1}
                           data-no-doubletap="true"
-                          aria-label={`Drag to copy ${dayName} lodge`}
+                          aria-label={`Copy ${dayName} lodge down`}
+                          title="Tap to copy down or drag across cells"
                           onPointerDown={(e) => {
                             e.stopPropagation();
                             e.preventDefault();
-                            beginDragFill(i, 'lodge', row.lodge);
+                            beginDragFill(i, 'lodge', row.lodge, true, 'down');
                           }}
-                          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
+                          className="absolute inset-x-0 bottom-0 flex justify-center pt-2.5 pb-0.5 touch-none cursor-pointer z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
                         >
-                          <span className="block w-2 h-2 rounded-[2px] bg-sky-600 border border-white shadow-xs" />
+                          <span className="flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-600 border border-white text-white shadow-xs">
+                            <ArrowDown className="w-2.5 h-2.5 stroke-[2.75]" />
+                          </span>
                         </button>
                       )}
                     </div>
 
-                    {/* Hours */}
+                    {/* Hours (auto-calculated from Start & Finish, read-only) */}
                     <div
                       data-paper-cell={hoursState.key}
-                      onPointerDown={(e) => handleCellLongPressStart(i, 'hours', row.hours, e)}
+                      aria-label={`${dayName} hours`}
                       style={{
                         left: pctX(COLS[4]),
                         top: topCss,
                         width: pctW(COLS[5] - COLS[4]),
                         height: heightCss,
                       }}
-                      className={`group/cell absolute overflow-hidden ${
-                        hoursState.isSource
-                          ? 'ring-2 ring-inset ring-sky-600 bg-sky-500/15'
-                          : hoursState.isTarget
-                            ? 'ring-2 ring-inset ring-sky-500 bg-sky-500/20'
-                            : isCellHighlightedMissing(`day:${i}:hours`)
-                              ? missingCellClass
-                              : ''
+                      className={`absolute overflow-hidden select-none cursor-default flex items-center justify-center ${
+                        isCellHighlightedMissing(`day:${i}:hours`) ? missingCellClass : ''
                       }`}
                     >
-                      <input
-                        type="text"
-                        data-paper-focus={`day:${i}:hours`}
-                        inputMode="text"
-                        autoComplete="off"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        aria-label={`${dayName} hours`}
-                        maxLength={12}
-                        value={row.hours}
-                        onFocus={(e) => {
-                          if (!shouldAllowClickFocus()) {
-                            e.currentTarget.blur();
-                            return;
-                          }
-                          handleFieldFocus();
-                        }}
-                        onBlur={handleFieldBlur}
-                        onChange={(e) => updateDayField(i, 'hours', sanitizeHoursTyping(e.target.value))}
+                      <span
                         style={{
                           ...inkStyle,
                           fontSize:
@@ -1907,26 +1951,12 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                               ? `${Math.max(4.8, Number((baseFontPx * 0.82).toFixed(2)))}px`
                               : inkStyle.fontSize,
                         }}
-                        className={`w-full h-full ${
+                        className={`w-full ${
                           row.hours.trim().length >= 6 ? 'px-0.5' : 'px-1'
-                        } text-center tabular-nums font-bold ${cellHighlightClass}`}
-                      />
-                      {row.hours.trim().length > 0 && !hoursState.isTarget && (
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          data-no-doubletap="true"
-                          aria-label={`Drag to copy ${dayName} hours`}
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            e.preventDefault();
-                            beginDragFill(i, 'hours', row.hours);
-                          }}
-                          className="absolute bottom-0 right-0 p-1 touch-none cursor-crosshair z-10 opacity-0 pointer-events-none group-focus-within/cell:opacity-100 group-focus-within/cell:pointer-events-auto md:group-hover/cell:opacity-100 md:group-hover/cell:pointer-events-auto transition-opacity"
-                        >
-                          <span className="block w-2 h-2 rounded-[2px] bg-sky-600 border border-white shadow-xs" />
-                        </button>
-                      )}
+                        } text-center tabular-nums font-bold pointer-events-none select-none`}
+                      >
+                        {row.hours}
+                      </span>
                     </div>
 
                     {/* Job No & Site */}
@@ -1956,10 +1986,11 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       isDragSource={locState.isSource}
                       isDragTarget={locState.isTarget}
                       dragPreviewText={dragFill?.sourceValue ?? null}
-                      onStartHandleDrag={(e) => {
+                      showDownHandle={i < 6}
+                      onStartDownHandle={(e) => {
                         e.stopPropagation();
                         e.preventDefault();
-                        beginDragFill(i, 'location', row.location);
+                        beginDragFill(i, 'location', row.location, true, 'down');
                       }}
                       onCellPointerDown={(e) =>
                         handleCellLongPressStart(i, 'location', row.location, e)
@@ -1994,10 +2025,16 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       isDragSource={amState.isSource}
                       isDragTarget={amState.isTarget}
                       dragPreviewText={dragFill?.sourceValue ?? null}
-                      onStartHandleDrag={(e) => {
+                      showDownHandle={i < 6}
+                      onStartDownHandle={(e) => {
                         e.stopPropagation();
                         e.preventDefault();
-                        beginDragFill(i, 'amWork', row.amWork);
+                        beginDragFill(i, 'amWork', row.amWork, true, 'down');
+                      }}
+                      onStartRightHandle={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        beginDragFill(i, 'amWork', row.amWork, true, 'right');
                       }}
                       onCellPointerDown={(e) =>
                         handleCellLongPressStart(i, 'amWork', row.amWork, e)
@@ -2032,10 +2069,11 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                       isDragSource={pmState.isSource}
                       isDragTarget={pmState.isTarget}
                       dragPreviewText={dragFill?.sourceValue ?? null}
-                      onStartHandleDrag={(e) => {
+                      showDownHandle={i < 6}
+                      onStartDownHandle={(e) => {
                         e.stopPropagation();
                         e.preventDefault();
-                        beginDragFill(i, 'pmWork', row.pmWork);
+                        beginDragFill(i, 'pmWork', row.pmWork, true, 'down');
                       }}
                       onCellPointerDown={(e) =>
                         handleCellLongPressStart(i, 'pmWork', row.pmWork, e)
