@@ -18,11 +18,8 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
-import {
-  calculatePaperDayHours,
-  formatLongDate,
-  getMondayIso,
-} from './storage';
+import { MondayWeekStepper } from './MondayWeekStepper';
+import { calculatePaperDayHours } from './storage';
 import type { PaperSheetData } from './types';
 
 export type BottomMenuId = 'week' | 'clear' | 'pdf' | null;
@@ -73,7 +70,6 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
   onPdfAction,
 }) => {
   const [confirmClearAll, setConfirmClearAll] = useState(false);
-  const wcDateRef = useRef<HTMLInputElement | null>(null);
   const holdTimerRef = useRef<number | null>(null);
   const holdFiredRef = useRef(false);
   const lastPointerAtRef = useRef(0);
@@ -155,29 +151,10 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
     onSetActiveMenu(null);
   };
 
-  const setMondayPreset = (offsetWeeks: number) => {
-    const formatted = formatLongDate(getMondayIso(offsetWeeks));
-    onUpdateSheet({ ...sheet, weekCommencing: formatted }, `W/C set to ${formatted}.`);
-  };
-
   const isFit = zoomPercent <= 105;
 
   return (
     <>
-      {/* Hidden native date picker for quick hold on Week button */}
-      <input
-        ref={wcDateRef}
-        type="date"
-        aria-label="Pick week commencing date"
-        onChange={(e) => {
-          const val = e.target.value;
-          if (!val) return;
-          const formatted = formatLongDate(val);
-          onUpdateSheet({ ...sheet, weekCommencing: formatted }, `W/C set to ${formatted}.`);
-        }}
-        className="sr-only"
-        tabIndex={-1}
-      />
 
       {/* Backdrop for active thumb sheet */}
       {activeMenu && (
@@ -220,42 +197,12 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                 </button>
               </div>
 
-              <div className="grid grid-cols-4 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setMondayPreset(-1)}
-                  className="min-h-[42px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
-                >
-                  Last Mon
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMondayPreset(0)}
-                  className="min-h-[42px] px-2 rounded-xl bg-[#162d4b] text-white text-xs font-bold hover:bg-[#1e3d66] cursor-pointer"
-                >
-                  This Mon
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMondayPreset(1)}
-                  className="min-h-[42px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
-                >
-                  Next Mon
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const el = wcDateRef.current;
-                    if (!el) return;
-                    if (typeof el.showPicker === 'function') el.showPicker();
-                    else el.click();
-                  }}
-                  className="min-h-[42px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold flex items-center justify-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
-                >
-                  <Calendar className="w-3.5 h-3.5" />
-                  Pick
-                </button>
-              </div>
+              <MondayWeekStepper
+                weekCommencing={sheet.weekCommencing}
+                onSelectMonday={(formatted) =>
+                  onUpdateSheet({ ...sheet, weekCommencing: formatted }, `W/C set to ${formatted}.`)
+                }
+              />
 
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -501,15 +448,8 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
           {/* 1. Week / Sheet Details */}
           <button
             type="button"
-            title="Tap: Week & Details · Hold: Date Picker"
-            {...makePressHandlers(
-              () => toggleMenu('week'),
-              () => {
-                const el = wcDateRef.current;
-                if (el && typeof el.showPicker === 'function') el.showPicker();
-                else toggleMenu('week');
-              }
-            )}
+            title="Week & Details"
+            {...makePressHandlers(() => toggleMenu('week'))}
             className={`touch-none h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
               activeMenu === 'week'
                 ? 'text-[#162d4b] dark:text-amber-400 bg-slate-100/80 dark:bg-slate-800/80'

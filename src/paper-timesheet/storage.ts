@@ -505,8 +505,12 @@ export function computePaperAppTotals(sheet: PaperSheetData): {
   };
 }
 
+export const MONDAY_MIN_OFFSET = -3;
+export const MONDAY_MAX_OFFSET = 0;
+
 export function getMondayIso(offsetWeeks = 0): string {
   const d = new Date();
+  d.setHours(12, 0, 0, 0);
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + offsetWeeks * 7);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
     d.getDate()
@@ -522,6 +526,30 @@ export function formatLongDate(isoDate: string): string {
     month: 'long',
     year: 'numeric',
   });
+}
+
+export function getMatchedMondayOffset(weekCommencing: string): number | null {
+  const trimmed = weekCommencing.trim();
+  if (!trimmed) return null;
+
+  let normalizedIso: string | null = null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    normalizedIso = trimmed;
+  } else {
+    const slashMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
+    if (slashMatch) {
+      const [, d, m, y] = slashMatch;
+      normalizedIso = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    }
+  }
+
+  const lower = trimmed.toLowerCase();
+  for (let offset = MONDAY_MAX_OFFSET; offset >= MONDAY_MIN_OFFSET; offset--) {
+    const iso = getMondayIso(offset);
+    if (normalizedIso && normalizedIso === iso) return offset;
+    if (formatLongDate(iso).toLowerCase() === lower) return offset;
+  }
+  return null;
 }
 
 export function hasAnySheetContent(sheet: PaperSheetData): boolean {

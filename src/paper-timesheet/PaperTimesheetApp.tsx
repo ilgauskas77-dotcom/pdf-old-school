@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Calendar, Info, Loader2, Lock, LogOut, Trash2, X } from 'lucide-react';
 import { PaperAboutModal } from './PaperAboutModal';
+import { MondayWeekStepper } from './MondayWeekStepper';
 import { PaperBottomBar, type BottomMenuId } from './PaperBottomBar';
 import { PaperCheckModal } from './PaperCheckModal';
 import { PaperPdfPreviewModal } from './PaperPdfPreviewModal';
@@ -24,7 +25,6 @@ import {
   formatHoursDisplay,
   formatLodgeDisplay,
   formatLodgeOnBlur,
-  formatLongDate,
   formatTimeOnBlur,
   getPaperMissingItems,
   loadPaperAppSheet,
@@ -258,6 +258,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   const [signatureOpen, setSignatureOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [weekPickerOpen, setWeekPickerOpen] = useState(false);
   const [showMissingHighlights, setShowMissingHighlights] = useState(false);
 
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -282,7 +283,6 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const deskRef = useRef<HTMLDivElement | null>(null);
   const sheetWrapperRef = useRef<HTMLDivElement | null>(null);
-  const wcDateInputRef = useRef<HTMLInputElement | null>(null);
   const pendingScrollAnchorRef = useRef<
     | { reset: true }
     | { normX: number; normY: number; screenOffsetX: number; screenOffsetY: number }
@@ -873,13 +873,16 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   }, [Boolean(dragFill), Boolean(holdClearKey)]);
 
   useEffect(() => {
-    if (!pendingClearTarget) return;
+    if (!pendingClearTarget && !weekPickerOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPendingClearTarget(null);
+      if (e.key === 'Escape') {
+        setPendingClearTarget(null);
+        setWeekPickerOpen(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pendingClearTarget]);
+  }, [pendingClearTarget, weekPickerOpen]);
 
   // Smooth 2-finger pinch-to-zoom ONLY on the paper sheet (bottom bar stays completely steady)
   useEffect(() => {
@@ -1486,32 +1489,12 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   style={inkStyle}
                   className={`w-full h-full pl-1.5 pr-6 font-semibold tracking-tight ${placeholderInkClass} ${cellHighlightClass}`}
                 />
-                <input
-                  ref={wcDateInputRef}
-                  type="date"
-                  aria-label="Pick week commencing date"
-                  onChange={(e) => {
-                    const iso = e.target.value;
-                    if (!iso) return;
-                    commitSheetWithHistory({
-                      ...sheet,
-                      weekCommencing: formatLongDate(iso),
-                    });
-                  }}
-                  className="sr-only"
-                  tabIndex={-1}
-                />
                 <button
                   type="button"
                   data-no-doubletap="true"
-                  title="Pick date from calendar"
-                  aria-label="Pick week commencing date"
-                  onClick={() => {
-                    const el = wcDateInputRef.current;
-                    if (!el) return;
-                    if (typeof el.showPicker === 'function') el.showPicker();
-                    else el.click();
-                  }}
+                  title="Choose Monday (up to 3 weeks back)"
+                  aria-label="Pick week commencing Monday"
+                  onClick={() => setWeekPickerOpen(true)}
                   className="absolute right-0.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500/70 hover:text-slate-900 hover:bg-sky-500/15 cursor-pointer"
                 >
                   <Calendar className="w-3 h-3" />
@@ -2166,6 +2149,59 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                 Clear
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Monday-only Week Commencing Picker Modal (Safari-safe) */}
+      {weekPickerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Select Week Commencing Monday"
+          className="fixed inset-0 z-[72] flex items-end sm:items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setWeekPickerOpen(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-4 space-y-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
+                  Week Commencing
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Mondays only · current week or up to 3 weeks back
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWeekPickerOpen(false)}
+                aria-label="Close week picker"
+                className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <MondayWeekStepper
+              weekCommencing={sheet.weekCommencing}
+              onSelectMonday={(formatted) =>
+                commitSheetWithHistory(
+                  { ...sheet, weekCommencing: formatted },
+                  `W/C set to ${formatted}.`
+                )
+              }
+              onConfirmCenter={() => setWeekPickerOpen(false)}
+            />
+
+            <button
+              type="button"
+              onClick={() => setWeekPickerOpen(false)}
+              className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              Done
+            </button>
           </div>
         </div>
       )}
