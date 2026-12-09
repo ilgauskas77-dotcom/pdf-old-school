@@ -229,7 +229,7 @@ export async function createPaperSheetPdf(sheet: PaperSheetData): Promise<{
     const png = await cropSignatureMargin(sheet.signature);
     const sign = await pdf.embedPng(png);
     const ratio = Math.min(150 / sign.width, 23 / sign.height);
-    page.drawImage(sign, { x: 396, y: 765, width: sign.width * ratio, height: sign.height * ratio });
+    page.drawImage(sign, { x: 388, y: 765, width: sign.width * ratio, height: sign.height * ratio });
   }
 
   for (let i = 0; i < 7; i++) {

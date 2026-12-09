@@ -1550,7 +1550,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                   width: pctW(176),
                   height: pctH(25),
                 }}
-                className={`absolute px-1.5 flex items-center justify-center cursor-pointer ${cellHighlightClass} ${
+                className={`absolute pl-1.5 pr-1.5 flex items-center justify-start cursor-pointer ${cellHighlightClass} ${
                   holdClearKey === 'sheet:signature'
                     ? 'ring-2 ring-inset ring-rose-500 bg-rose-500/15'
                     : isCellHighlightedMissing('signature')
@@ -1563,7 +1563,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                     src={sheet.signature}
                     alt="Foreman signature"
                     draggable={false}
-                    className="w-full h-full object-contain pointer-events-none select-none"
+                    className="w-full h-full object-contain object-left pointer-events-none select-none"
                   />
                 ) : (
                   <span className="font-medium italic opacity-45">Tap to sign</span>
