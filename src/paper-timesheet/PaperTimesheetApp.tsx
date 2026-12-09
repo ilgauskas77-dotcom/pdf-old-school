@@ -412,9 +412,6 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   const [previewBlob, setPreviewBlob] = useState<Blob | null>(null);
   const [previewFilename, setPreviewFilename] = useState('SPV_Timesheet.pdf');
 
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
-
   const [dragFill, setDragFill] = useState<DragFillState | null>(null);
   const dragFillRef = useRef<DragFillState | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
@@ -463,11 +460,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     time: number;
   } | null>(null);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 3400);
-  }, []);
+  const showToast = useCallback((_msg: string) => {}, []);
 
   const [themeMode, setThemeMode] = useState<PaperThemeMode>(() => loadPaperThemeMode());
 
@@ -2130,17 +2123,6 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
           </div>
         )}
       </div>
-
-      {/* Inline Toast (top of screen so it never covers bottom modals or buttons) */}
-      {toastMsg && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed top-[calc(2.85rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[62] max-w-md w-[calc(100%-2rem)] rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-4 py-2 text-xs font-semibold shadow-xl border border-slate-700 text-center pointer-events-none"
-        >
-          {toastMsg}
-        </div>
-      )}
 
       {/* 5-Button One-Handed Ergonomic Bottom Bar */}
       <PaperBottomBar
