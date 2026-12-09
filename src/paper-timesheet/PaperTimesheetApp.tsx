@@ -2131,12 +2131,12 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         )}
       </div>
 
-      {/* Inline Toast (above bottom bar) */}
+      {/* Inline Toast (top of screen so it never covers bottom modals or buttons) */}
       {toastMsg && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-[calc(4.4rem+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-[62] max-w-md w-[calc(100%-2rem)] rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-4 py-2 text-xs font-semibold shadow-xl border border-slate-700 text-center pointer-events-none"
+          className="fixed top-[calc(2.85rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[62] max-w-md w-[calc(100%-2rem)] rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-4 py-2 text-xs font-semibold shadow-xl border border-slate-700 text-center pointer-events-none"
         >
           {toastMsg}
         </div>
@@ -2165,7 +2165,10 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         toolsOpen={toolsOpen}
         onOpenTools={() => {
           setCheckOpen(false);
-          setPresetsOpen(false);
+          if (presetsOpen) {
+            setPresetsOpen(false);
+            return;
+          }
           setToolsOpen((v) => !v);
         }}
         presetsOpen={presetsOpen}

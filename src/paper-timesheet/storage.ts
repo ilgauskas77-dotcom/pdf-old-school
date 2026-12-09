@@ -23,38 +23,41 @@ const PAPER_SHEET_KEY = 'spv-paper-app-sheet-v1';
 const PAPER_HISTORY_KEY = 'spv-paper-app-history-v1';
 const PAPER_THEME_KEY = 'spv-paper-app-theme-v1';
 const PAPER_RATE_KEY = 'spv-paper-app-rate-v1';
-const PAPER_WORK_PRESETS_KEY = 'spv-paper-app-work-presets-v1';
+const PAPER_WORK_PRESETS_KEY = 'spv-paper-app-work-presets-v2';
+const LEGACY_PAPER_WORK_PRESETS_KEY = 'spv-paper-app-work-presets-v1';
 const PAPER_SITE_PRESETS_KEY = 'spv-paper-app-site-presets-v1';
 
 export const DEFAULT_PAPER_WORK_PRESETS: string[] = [
-  'Stripping old roof sheets',
-  'Laying new roof sheets',
-  'Fitting composite roof panels',
-  'Overcladding existing roof',
-  'Fitting insulation & liner sheets',
-  'Replacing damaged roof sheets',
-  'Fitting new rooflights',
-  'Replacing old rooflights',
-  'Fixing ridge & hip caps',
-  'Sealing roof laps & fixings',
-  'Fitting wall cladding sheets',
-  'Stripping old wall cladding',
-  'Fitting composite wall panels',
-  'Fitting flashings & trims',
-  'Fitting corner & barge flashings',
-  'Fitting drip & cill flashings',
-  'Cleaning & clearing gutters',
-  'Relining valley gutters',
-  'Fitting new gutters & downpipes',
-  'Sealing gutter joints & outlets',
-  'Tracing & repairing roof leaks',
-  'Storm damage roof repairs',
-  'Asbestos roof sheet removal',
-  'Liquid waterproofing & coating',
-  'Site setup & safety netting',
-  'Unloading & loading materials',
-  'MEWP / cherry picker work',
-  'Snagging, finishing & site tidy',
+  'Setting out & laser lines',
+  'Shop strip-out & demolition',
+  'Fitting plywood hoarding',
+  'Timber stud partitioning',
+  'Metal stud partitioning',
+  'Fixing ply pattressing & nogging',
+  'Plasterboarding & dry lining',
+  'Suspended ceiling grid & tiles',
+  'Timber flooring & subfloor prep',
+  'Boxing in pipes & services',
+  'Installing door frames & linings',
+  'Hanging doors & ironmongery',
+  'Fitting fire doors & seals',
+  'Fitting skirting & architraves',
+  'Fitting window boards & cills',
+  'Assembling & fitting shop counters',
+  'Fitting till points & cash desks',
+  'Installing wall panelling & slatwall',
+  'Fitting timber feature walls',
+  'Installing bespoke joinery units',
+  'Fitting shelving & display bays',
+  'Fitting perimeter bays & gondolas',
+  'Installing changing rooms & cubicles',
+  'Fitting worktops & laminates',
+  'Fitting trims, fillets & edge strips',
+  'Fitting mirrors & glazed screens',
+  'Installing handrails & balustrades',
+  'Scribing & making good joinery',
+  'Unloading & moving joinery materials',
+  'Snagging, adjustments & site tidy',
 ];
 
 export const DEFAULT_PAPER_SITE_PRESETS: string[] = [
@@ -79,12 +82,28 @@ function normalisePresetList(raw: unknown, maxLen: number): string[] {
   return out;
 }
 
+const LEGACY_ROOF_RE =
+  /\b(roof|rooflights?|overcladding|valley gutters?|gutters?|downpipes?|cladding|ridge|hip caps|asbestos|mewp|liner sheets)\b/i;
+
 export function loadPaperWorkPresets(): string[] {
   try {
     const raw = localStorage.getItem(PAPER_WORK_PRESETS_KEY);
-    if (!raw) return [...DEFAULT_PAPER_WORK_PRESETS];
-    const parsed = normalisePresetList(JSON.parse(raw), 350);
-    return parsed;
+    if (raw) {
+      return normalisePresetList(JSON.parse(raw), 350);
+    }
+    const legacyRaw = localStorage.getItem(LEGACY_PAPER_WORK_PRESETS_KEY);
+    if (legacyRaw) {
+      const legacyItems = normalisePresetList(JSON.parse(legacyRaw), 350).filter(
+        (item) => !LEGACY_ROOF_RE.test(item)
+      );
+      const merged = normalisePresetList(
+        [...legacyItems, ...DEFAULT_PAPER_WORK_PRESETS],
+        350
+      );
+      localStorage.setItem(PAPER_WORK_PRESETS_KEY, JSON.stringify(merged));
+      return merged;
+    }
+    return [...DEFAULT_PAPER_WORK_PRESETS];
   } catch {
     return [...DEFAULT_PAPER_WORK_PRESETS];
   }

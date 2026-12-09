@@ -240,10 +240,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
               <MondayWeekStepper
                 weekCommencing={sheet.weekCommencing}
                 onSelectMonday={(formatted) =>
-                  onUpdateSheet(
-                    { ...sheet, weekCommencing: formatted },
-                    `W/C set to ${formatted}.`
-                  )
+                  onUpdateSheet({ ...sheet, weekCommencing: formatted })
                 }
                 onConfirmCenter={() => onSetActiveMenu(null)}
               />
@@ -590,7 +587,15 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
             type="button"
             title="Tap: Week & Details · Hold: Quick Week Switch"
             {...makePressHandlers(
-              () => toggleMenu('week'),
+              () => {
+                if (activeMenu === 'week' || activeMenu === 'weekQuick') {
+                  setConfirmClearAll(false);
+                  setPickMondayOpen(false);
+                  onSetActiveMenu(null);
+                  return;
+                }
+                toggleMenu('week');
+              },
               () => toggleMenu('weekQuick')
             )}
             className={`touch-none select-none [&>*]:pointer-events-none active:scale-95 h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
