@@ -84,42 +84,68 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
   const [pickMondayOpen, setPickMondayOpen] = useState(false);
   const holdTimerRef = useRef<number | null>(null);
   const holdFiredRef = useRef(false);
-  const lastPointerAtRef = useRef(0);
+  const lastHoldAtRef = useRef(0);
+  const pressOriginRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
 
   const clearHold = () => {
     if (holdTimerRef.current !== null) {
       window.clearTimeout(holdTimerRef.current);
       holdTimerRef.current = null;
     }
+    pressOriginRef.current = null;
   };
 
   const makePressHandlers = (onTap: () => void, onHold?: () => void) => ({
-    onPointerDown: (e: React.PointerEvent) => {
-      if (e.button !== 0) return;
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       clearHold();
       holdFiredRef.current = false;
+      pressOriginRef.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore if pointer capture is unsupported
+      }
       if (!onHold) return;
       holdTimerRef.current = window.setTimeout(() => {
         holdFiredRef.current = true;
-        lastPointerAtRef.current = Date.now();
+        lastHoldAtRef.current = Date.now();
         holdTimerRef.current = null;
+        pressOriginRef.current = null;
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(14);
+        }
         onHold();
-      }, 360);
+      }, 280);
     },
-    onPointerUp: () => {
-      clearHold();
+    onPointerMove: (e: React.PointerEvent<HTMLButtonElement>) => {
+      const origin = pressOriginRef.current;
+      if (!origin || origin.pointerId !== e.pointerId || holdTimerRef.current === null) return;
+      if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 24) {
+        clearHold();
+      }
     },
-    onPointerLeave: () => {
+    onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => {
       clearHold();
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore
+      }
     },
     onPointerCancel: () => {
       clearHold();
     },
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();
+      e.stopPropagation();
     },
-    onClick: () => {
-      if (holdFiredRef.current || Date.now() - lastPointerAtRef.current < 450) {
+    onClick: (e: React.MouseEvent) => {
+      if (holdFiredRef.current || Date.now() - lastHoldAtRef.current < 550) {
+        e.preventDefault();
+        e.stopPropagation();
         holdFiredRef.current = false;
         return;
       }
@@ -556,7 +582,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
       {/* 5-Button One-Handed Ergonomic Thumb Bottom Bar */}
       <nav
         aria-label="Paper Timesheet controls"
-        className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-safe select-none"
+        className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-safe select-none paper-no-select"
       >
         <div className="max-w-xl mx-auto grid grid-cols-5 h-[58px] items-center px-1">
           {/* 1. Week / Sheet Details (Tap) · Quick Week Switch (Hold) */}
@@ -567,7 +593,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
               () => toggleMenu('week'),
               () => toggleMenu('weekQuick')
             )}
-            className={`touch-none h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+            className={`touch-none select-none [&>*]:pointer-events-none active:scale-95 h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
               activeMenu === 'week' || activeMenu === 'weekQuick'
                 ? 'text-[#162d4b] dark:text-amber-400 bg-slate-100/80 dark:bg-slate-800/80'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -597,7 +623,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
               },
               () => toggleMenu('clear')
             )}
-            className={`touch-none relative h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+            className={`touch-none select-none [&>*]:pointer-events-none active:scale-95 relative h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
               activeMenu === 'clear'
                 ? 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40'
                 : undoCount > 0
@@ -634,7 +660,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
               },
               () => toggleMenu('pdf')
             )}
-            className="touch-none h-full min-h-[44px] flex items-center justify-center cursor-pointer"
+            className="touch-none select-none [&>*]:pointer-events-none active:scale-95 h-full min-h-[44px] flex items-center justify-center cursor-pointer transition-transform"
           >
             <span
               className={`h-11 min-w-[74px] px-4 rounded-2xl flex items-center justify-center shadow-sm transition-colors ${
@@ -669,7 +695,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                 onOpenPresets?.();
               }
             )}
-            className={`touch-none h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+            className={`touch-none select-none [&>*]:pointer-events-none active:scale-95 h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
               toolsOpen || presetsOpen
                 ? 'text-[#162d4b] dark:text-amber-400 bg-slate-100/80 dark:bg-slate-800/80'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -695,7 +721,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                 onResetZoom();
               }
             )}
-            className={`touch-none h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+            className={`touch-none select-none [&>*]:pointer-events-none active:scale-95 h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
               !isFit
                 ? 'text-[#162d4b] dark:text-amber-400 bg-slate-100/80 dark:bg-slate-800/80'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
