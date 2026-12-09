@@ -7,7 +7,6 @@ import {
   Download,
   Eraser,
   Eye,
-  Minimize2,
   PenTool,
   Printer,
   Redo2,
@@ -17,6 +16,7 @@ import {
   Wrench,
   X,
   ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { MondayWeekStepper } from './MondayWeekStepper';
 import {
@@ -194,7 +194,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
     onSetActiveMenu(null);
   };
 
-  const isFit = zoomPercent <= 105;
+  const isZoomed = zoomPercent > 105;
 
   return (
     <>
@@ -686,7 +686,37 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
             </span>
           </button>
 
-          {/* 4. Tools (Tap) / Saved Work & Sites (Hold) */}
+          {/* 4. Zoom Sheet (Tap: Zoom in <-> out, Hold: Reset 100%) */}
+          <button
+            type="button"
+            title={!isZoomed ? 'Tap: Zoom in' : 'Tap: Zoom out'}
+            {...makePressHandlers(
+              () => {
+                onSetActiveMenu(null);
+                onToggleZoom();
+              },
+              () => {
+                onSetActiveMenu(null);
+                onResetZoom();
+              }
+            )}
+            className={`touch-none select-none [&>*]:pointer-events-none active:scale-95 h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+              isZoomed
+                ? 'text-[#162d4b] dark:text-amber-400 bg-slate-100/80 dark:bg-slate-800/80'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            {isZoomed ? (
+              <ZoomOut className="w-[19px] h-[19px] -scale-x-100" />
+            ) : (
+              <ZoomIn className="w-[19px] h-[19px] -scale-x-100" />
+            )}
+            <span className="text-[10px] font-bold tracking-tight leading-none whitespace-nowrap">
+              Zoom
+            </span>
+          </button>
+
+          {/* 5. Tools (Tap) / Saved Work & Sites (Hold) */}
           <button
             type="button"
             title="Tap: Tools · Hold: Saved Work & Sites"
@@ -709,36 +739,6 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
             <Wrench className="w-[19px] h-[19px]" />
             <span className="text-[10px] font-bold tracking-tight leading-none whitespace-nowrap">
               Tools
-            </span>
-          </button>
-
-          {/* 5. Zoom Sheet (Tap: 100% <-> 220%, Hold: Reset 100%) */}
-          <button
-            type="button"
-            title={isFit ? 'Tap: Zoom 220%' : 'Tap: Return to 100%'}
-            {...makePressHandlers(
-              () => {
-                onSetActiveMenu(null);
-                onToggleZoom();
-              },
-              () => {
-                onSetActiveMenu(null);
-                onResetZoom();
-              }
-            )}
-            className={`touch-none select-none [&>*]:pointer-events-none active:scale-95 h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
-              !isFit
-                ? 'text-[#162d4b] dark:text-amber-400 bg-slate-100/80 dark:bg-slate-800/80'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            {isFit ? (
-              <ZoomIn className="w-[19px] h-[19px]" />
-            ) : (
-              <Minimize2 className="w-[19px] h-[19px]" />
-            )}
-            <span className="text-[10px] font-bold tracking-tight leading-none whitespace-nowrap tabular-nums">
-              {isFit ? 'Zoom' : `${Math.round(zoomPercent)}%`}
             </span>
           </button>
         </div>
