@@ -90,7 +90,7 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
             <ul className="space-y-1">
               <li>
                 <strong>Week:</strong> Tap to pick Monday date, names, or one-tap Mon–Fri / Mon–Sun
-                fill (with £50 lodge); hold for quick back-and-forth week switching.
+                fill (with £50 lodge); hold to open <strong>Sites</strong>.
               </li>
               <li>
                 <strong>Undo / Clear:</strong> Tap to undo last edit; hold to redo or clear days,
@@ -107,9 +107,9 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
                 full-screen view.
               </li>
               <li>
-                <strong>Tools:</strong> Tap for saved <strong>Work & Sites</strong> lists; hold for{' '}
-                <strong>Pay</strong>, <strong>Theme</strong>, <strong>Copy</strong> &{' '}
-                <strong>History</strong>.
+                <strong>Tools:</strong> Tap for <strong>Pay</strong>, <strong>Theme</strong>,{' '}
+                <strong>Works</strong> & <strong>Sites</strong>; hold to open{' '}
+                <strong>Works</strong> directly.
               </li>
             </ul>
           </section>

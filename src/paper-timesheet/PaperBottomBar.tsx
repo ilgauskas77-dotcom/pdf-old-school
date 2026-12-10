@@ -28,7 +28,7 @@ import {
 } from './storage';
 import type { PaperSheetData } from './types';
 
-export type BottomMenuId = 'week' | 'weekQuick' | 'clear' | 'pdf' | null;
+export type BottomMenuId = 'week' | 'clear' | 'pdf' | null;
 
 interface PaperBottomBarProps {
   sheet: PaperSheetData;
@@ -43,9 +43,10 @@ interface PaperBottomBarProps {
   onClearSignature: () => void;
   onClearAll: () => void;
   toolsOpen: boolean;
+  sitesOpen?: boolean;
   onOpenTools: () => void;
-  presetsOpen?: boolean;
-  onOpenPresets?: () => void;
+  onOpenWorks?: () => void;
+  onOpenSites?: () => void;
   zoomPercent: number;
   onToggleZoom: () => void;
   onResetZoom: () => void;
@@ -69,9 +70,10 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
   onClearSignature,
   onClearAll,
   toolsOpen,
+  sitesOpen = false,
   onOpenTools,
-  presetsOpen = false,
-  onOpenPresets,
+  onOpenWorks,
+  onOpenSites,
   zoomPercent,
   onToggleZoom,
   onResetZoom,
@@ -228,36 +230,9 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
       {activeMenu && (
         <div
           role="dialog"
-          aria-label={activeMenu === 'weekQuick' ? 'Quick week switcher' : 'Quick controls'}
-          className={`fixed left-2 right-2 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-50 bottom-[calc(4.35rem+env(safe-area-inset-bottom,0px))] ${
-            activeMenu === 'weekQuick' ? '' : 'h-[238px]'
-          } max-h-[calc(100dvh-5.5rem-env(safe-area-inset-bottom,0px))] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden`}
+          aria-label="Quick controls"
+          className="fixed left-2 right-2 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-50 bottom-[calc(4.35rem+env(safe-area-inset-bottom,0px))] h-[238px] max-h-[calc(100dvh-5.5rem-env(safe-area-inset-bottom,0px))] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
         >
-          {/* Quick Week Switcher (Hold Week button: back & forth Mondays only) */}
-          {activeMenu === 'weekQuick' && (
-            <div className="p-3 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
-                  Switch Week
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => onSetActiveMenu(null)}
-                  aria-label="Close week switcher"
-                  className="min-h-[32px] min-w-[32px] rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <MondayWeekStepper
-                weekCommencing={sheet.weekCommencing}
-                onSelectMonday={(formatted) =>
-                  onUpdateSheet({ ...sheet, weekCommencing: formatted })
-                }
-                onConfirmCenter={() => onSetActiveMenu(null)}
-              />
-            </div>
-          )}
 
           {/* Card 1: Week & Quick Fill */}
           {activeMenu === 'week' && (
@@ -594,13 +569,17 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
         className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-safe select-none paper-no-select"
       >
         <div className="max-w-xl mx-auto grid grid-cols-5 h-[58px] items-center px-1">
-          {/* 1. Week / Sheet Details (Tap) · Quick Week Switch (Hold) */}
+          {/* 1. Week / Sheet Details (Tap) · Sites list (Hold) */}
           <button
             type="button"
-            title="Tap: Week & Details · Hold: Quick Week Switch"
+            title="Tap: Week & Details · Hold: Sites"
             {...makePressHandlers(
               () => {
-                if (activeMenu === 'week' || activeMenu === 'weekQuick') {
+                if (sitesOpen) {
+                  onOpenSites?.();
+                  return;
+                }
+                if (activeMenu === 'week') {
                   setConfirmClearAll(false);
                   setPickMondayOpen(false);
                   onSetActiveMenu(null);
@@ -608,10 +587,15 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                 }
                 toggleMenu('week');
               },
-              () => toggleMenu('weekQuick')
+              () => {
+                setConfirmClearAll(false);
+                setPickMondayOpen(false);
+                onSetActiveMenu(null);
+                onOpenSites?.();
+              }
             )}
             className={`touch-none select-none [&>*]:pointer-events-none active:scale-95 h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
-              activeMenu === 'week' || activeMenu === 'weekQuick'
+              activeMenu === 'week' || sitesOpen
                 ? 'text-[#162d4b] dark:text-amber-400 bg-slate-100/80 dark:bg-slate-800/80'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
@@ -728,22 +712,22 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
             </span>
           </button>
 
-          {/* 5. Tools (Tap: Saved Work & Sites / Hold: Pay, Theme, Copy & History) */}
+          {/* 5. Tools (Tap: Tools / Hold: Works list) */}
           <button
             type="button"
-            title="Tap: Saved Work & Sites · Hold: Pay, Theme & History"
+            title="Tap: Tools · Hold: Works"
             {...makePressHandlers(
               () => {
                 onSetActiveMenu(null);
-                onOpenPresets?.();
+                onOpenTools();
               },
               () => {
                 onSetActiveMenu(null);
-                onOpenTools();
+                onOpenWorks?.();
               }
             )}
             className={`touch-none select-none [&>*]:pointer-events-none active:scale-95 h-full min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
-              toolsOpen || presetsOpen
+              toolsOpen && !sitesOpen
                 ? 'text-[#162d4b] dark:text-amber-400 bg-slate-100/80 dark:bg-slate-800/80'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}

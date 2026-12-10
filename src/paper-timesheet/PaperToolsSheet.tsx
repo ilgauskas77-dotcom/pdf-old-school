@@ -1,44 +1,36 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Archive,
+  Briefcase,
   Calculator,
-  CalendarPlus,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  History,
   MapPin,
   Monitor,
   Moon,
-  RotateCcw,
-  Save,
   Sun,
-  Trash2,
   X,
 } from 'lucide-react';
 import {
-  advanceWeekCommencing,
-  blankPaperAppSheet,
-  clonePaperSheet,
+  PaperWorkSitesContent,
+  type WorkSlot,
+} from './PaperWorkSitesContent';
+import {
   computePaperAppTotals,
-  createPaperWeekSnapshot,
   formatHoursDisplay,
   formatLodgeDisplay,
-  hasAnySheetContent,
   loadPaperHourlyRate,
-  loadPaperWeeksHistory,
   parseHoursToMinutes,
   parseNumericCell,
   savePaperHourlyRate,
-  savePaperWeeksHistory,
 } from './storage';
-import type { PaperSavedWeek, PaperSheetData, PaperThemeMode, PenInkColor } from './types';
+import type { PaperDayRow, PaperSheetData, PaperThemeMode, PenInkColor } from './types';
 
-type ToolTab = 'copy' | 'history' | 'theme' | 'pay';
+export type ToolTab = 'pay' | 'theme' | 'works' | 'sites';
 
 interface PaperToolsSheetProps {
   open: boolean;
   sheet: PaperSheetData;
+  initialTab?: ToolTab;
+  openSeq?: number;
+  initialFocus?: { dayIndex: number; field: keyof PaperDayRow } | null;
   themeMode: PaperThemeMode;
   onChangeThemeMode: (mode: PaperThemeMode) => void;
   onClose: () => void;
@@ -46,141 +38,53 @@ interface PaperToolsSheetProps {
   onToast: (msg: string) => void;
 }
 
-function formatSavedTimestamp(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
 export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
   open,
   sheet,
+  initialTab = 'pay',
+  openSeq = 0,
+  initialFocus = null,
   themeMode,
   onChangeThemeMode,
   onClose,
   onUpdateSheet,
   onToast,
 }) => {
-  const [tab, setTab] = useState<ToolTab>('pay');
-  const [copyExpanded, setCopyExpanded] = useState(false);
-  const [history, setHistory] = useState<PaperSavedWeek[]>(() => loadPaperWeeksHistory());
+  const [tab, setTab] = useState<ToolTab>(initialTab);
+  const [selectedDay, setSelectedDay] = useState<number>(0);
+  const [workSlot, setWorkSlot] = useState<WorkSlot>('amWork');
   const [hourlyRate, setHourlyRate] = useState<number>(() => loadPaperHourlyRate());
 
   useEffect(() => {
-    if (open) {
-      setCopyExpanded(false);
-      setHistory(loadPaperWeeksHistory());
+    if (!open) return;
+    setTab(initialTab);
+    if (initialFocus) {
+      setSelectedDay(initialFocus.dayIndex);
+      setWorkSlot(initialFocus.field === 'pmWork' ? 'pmWork' : 'amWork');
+      return;
     }
-  }, [open]);
+
+    const firstOpenWorkIdx = sheet.days.findIndex(
+      (d, idx) => idx < 5 && (!d.amWork.trim() || !d.pmWork.trim())
+    );
+    const dayIdx = firstOpenWorkIdx >= 0 ? firstOpenWorkIdx : 0;
+    setSelectedDay(dayIdx);
+    const row = sheet.days[dayIdx];
+    setWorkSlot(row && row.amWork.trim() && !row.pmWork.trim() ? 'pmWork' : 'amWork');
+  }, [open, initialTab, openSeq, initialFocus]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   const totals = useMemo(() => computePaperAppTotals(sheet), [sheet]);
 
   if (!open) return null;
-
-  const mondayRow = sheet.days[0];
-  const mondayHasAnyContent = Boolean(
-    mondayRow &&
-      (mondayRow.start.trim() ||
-        mondayRow.finish.trim() ||
-        mondayRow.lodge.trim() ||
-        mondayRow.hours.trim() ||
-        mondayRow.location.trim() ||
-        mondayRow.amWork.trim() ||
-        mondayRow.pmWork.trim())
-  );
-
-  const handleCopyMondayFull = (includeWeekend: boolean) => {
-    if (!mondayHasAnyContent) {
-      onToast('Fill Monday first before copying.');
-      return;
-    }
-    const maxIdx = includeWeekend ? 6 : 4;
-    const days = sheet.days.map((row, idx) =>
-      idx >= 1 && idx <= maxIdx ? { ...mondayRow } : row
-    );
-    onUpdateSheet(
-      { ...sheet, days },
-      includeWeekend ? 'Copied Monday across Tue–Sun.' : 'Copied Monday across Tue–Fri.'
-    );
-    onClose();
-  };
-
-  const handleCopyMondaySite = () => {
-    if (!mondayRow?.location.trim()) {
-      onToast('Enter Job No & Site on Monday first.');
-      return;
-    }
-    const days = sheet.days.map((row, idx) =>
-      idx >= 1 && idx <= 4 ? { ...row, location: mondayRow.location } : row
-    );
-    onUpdateSheet({ ...sheet, days }, 'Copied Monday site across Tue–Fri.');
-    onClose();
-  };
-
-  const saveCurrentToHistory = (silent = false): boolean => {
-    if (!hasAnySheetContent(sheet)) {
-      if (!silent) onToast('Sheet is empty — nothing to save.');
-      return false;
-    }
-    const snapshot = createPaperWeekSnapshot(sheet);
-    const next = [snapshot, ...history].slice(0, 30);
-    savePaperWeeksHistory(next);
-    setHistory(next);
-    if (!silent) onToast('Current week saved to History.');
-    return true;
-  };
-
-  const handleStartNextWeek = () => {
-    const saved = saveCurrentToHistory(true);
-    const nextBase = blankPaperAppSheet(sheet.inkColor);
-    const nextSheet: PaperSheetData = {
-      ...nextBase,
-      employee: sheet.employee,
-      foreman: sheet.foreman,
-      weekCommencing: advanceWeekCommencing(sheet.weekCommencing),
-    };
-    onUpdateSheet(
-      nextSheet,
-      saved
-        ? `Started next week (${nextSheet.weekCommencing}) · previous week saved.`
-        : `Started next week (${nextSheet.weekCommencing}).`
-    );
-    onClose();
-  };
-
-  const handleLoadWeek = (item: PaperSavedWeek) => {
-    onUpdateSheet(
-      clonePaperSheet(item.sheet),
-      `Loaded ${item.weekCommencing || 'saved week'} from History.`
-    );
-    onClose();
-  };
-
-  const handleRepeatFromHistory = (item: PaperSavedWeek) => {
-    const cloned = clonePaperSheet(item.sheet);
-    const nextWc = advanceWeekCommencing(cloned.weekCommencing);
-    onUpdateSheet(
-      {
-        ...cloned,
-        weekCommencing: nextWc,
-        signature: null,
-      },
-      `Repeated week for ${nextWc}.`
-    );
-    onClose();
-  };
-
-  const handleDeleteWeek = (id: string) => {
-    const next = history.filter((item) => item.id !== id);
-    savePaperWeeksHistory(next);
-    setHistory(next);
-    onToast('Removed week from History.');
-  };
 
   const applyInkColor = (color: PenInkColor) => {
     onUpdateSheet({ ...sheet, inkColor: color }, `Pen changed to ${color} biro.`);
@@ -197,11 +101,15 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
   const cisDeduction = grossPay * 0.2;
   const netEstimated = grossPay - cisDeduction + effectiveLodge;
 
-  const tabs: Array<{ id: ToolTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const tabs: Array<{
+    id: ToolTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
     { id: 'pay', label: 'Pay', icon: Calculator },
     { id: 'theme', label: 'Theme', icon: Moon },
-    { id: 'copy', label: 'Copy', icon: Copy },
-    { id: 'history', label: 'History', icon: History },
+    { id: 'works', label: 'Works', icon: Briefcase },
+    { id: 'sites', label: 'Sites', icon: MapPin },
   ];
 
   const themeOptions: Array<{
@@ -214,6 +122,8 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
     { id: 'dark', label: 'Dark', icon: Moon },
   ];
 
+  const isExpandedListTab = tab === 'works' || tab === 'sites';
+
   return (
     <>
       {/* Backdrop behind the bottom bar so bottom buttons remain visible and clickable */}
@@ -223,12 +133,16 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
         className="fixed inset-0 z-40 bg-slate-950/35 backdrop-blur-[1px]"
       />
 
-      {/* Upward Tools Card right above the 5-button bottom bar (compact uniform height across all 5 panels) */}
+      {/* Upward Tools Card right above the 5-button bottom bar */}
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Paper Timesheet Tools"
-        className="fixed left-2 right-2 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-50 bottom-[calc(4.35rem+env(safe-area-inset-bottom,0px))] h-[238px] max-h-[calc(100dvh-5.5rem-env(safe-area-inset-bottom,0px))] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
+        className={`fixed left-2 right-2 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-50 bottom-[calc(4.35rem+env(safe-area-inset-bottom,0px))] ${
+          isExpandedListTab
+            ? 'h-[min(560px,calc(100dvh-5.5rem-env(safe-area-inset-bottom,0px)))]'
+            : 'h-[238px]'
+        } max-h-[calc(100dvh-5.5rem-env(safe-area-inset-bottom,0px))] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden transition-[height] duration-150`}
       >
         <div className="px-3.5 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
           <div>
@@ -236,7 +150,7 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
               Tools
             </h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Pay, theme, copy & history
+              Pay, theme, works & sites
             </p>
           </div>
           <button
@@ -272,281 +186,151 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
           })}
         </div>
 
-        {/* Scrollable Tool Content */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-2">
-          {tab === 'copy' && (
-            <div className="space-y-2.5">
-              {/* Collapsible Copy table */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setCopyExpanded((v) => !v)}
-                  aria-expanded={copyExpanded}
-                  className="w-full min-h-[44px] px-3.5 flex items-center justify-between gap-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800 cursor-pointer transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <Copy className="w-4 h-4 text-[#162d4b] dark:text-amber-400 shrink-0" />
-                    <span>Copy Monday to other days</span>
+        {isExpandedListTab ? (
+          <PaperWorkSitesContent
+            open={open}
+            tab={tab === 'works' ? 'work' : 'sites'}
+            sheet={sheet}
+            selectedDay={selectedDay}
+            onSelectDay={setSelectedDay}
+            workSlot={workSlot}
+            onSelectWorkSlot={setWorkSlot}
+            onUpdateSheet={onUpdateSheet}
+            onToast={onToast}
+            onClose={onClose}
+          />
+        ) : (
+          <div className="flex-1 overflow-y-auto p-3 space-y-2">
+            {tab === 'theme' && (
+              <div className="space-y-2">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0">
+                    Dark Mode
                   </span>
-                  <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    <span>{copyExpanded ? 'Hide' : 'Open'}</span>
-                    {copyExpanded ? (
-                      <ChevronUp className="w-4 h-4" />
-                    ) : (
-                      <ChevronDown className="w-4 h-4" />
-                    )}
-                  </span>
-                </button>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {themeOptions.map((opt) => {
+                      const Icon = opt.icon;
+                      const active = themeMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => onChangeThemeMode(opt.id)}
+                          className={`min-h-[36px] px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                            active
+                              ? 'border-[#162d4b] bg-[#162d4b] text-white dark:border-amber-500 dark:bg-amber-500 dark:text-slate-950'
+                              : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5 shrink-0" />
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-                {copyExpanded && (
-                  <div className="p-2.5 pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleCopyMondayFull(false)}
-                        className="min-h-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <Copy className="w-3.5 h-3.5 text-[#162d4b] dark:text-amber-400 shrink-0" />
-                        <span>Mon → Tue–Fri</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyMondayFull(true)}
-                        className="min-h-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <Copy className="w-3.5 h-3.5 text-[#162d4b] dark:text-amber-400 shrink-0" />
-                        <span>Mon → Tue–Sun</span>
-                      </button>
-                    </div>
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0">
+                    Pen ink
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
-                      onClick={handleCopyMondaySite}
-                      className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold flex items-center justify-between gap-2 cursor-pointer"
+                      onClick={() => applyInkColor('blue')}
+                      className={`min-h-[36px] px-3 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                        sheet.inkColor === 'blue'
+                          ? 'border-blue-600 bg-blue-50 text-blue-900 dark:bg-blue-950/40 dark:text-blue-200'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                      }`}
                     >
-                      <span className="flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-[#162d4b] dark:text-amber-400 shrink-0" />
-                        <span>Site only (Mon → Tue–Fri)</span>
-                      </span>
-                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                        Keep work
-                      </span>
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#173b8f]" />
+                      Blue
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyInkColor('black')}
+                      className={`min-h-[36px] px-3 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                        sheet.inkColor === 'black'
+                          ? 'border-zinc-900 bg-zinc-100 text-zinc-900 dark:border-zinc-300 dark:bg-zinc-800 dark:text-white'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <span className="w-2.5 h-2.5 rounded-full bg-zinc-900 dark:bg-zinc-200" />
+                      Black
                     </button>
                   </div>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={handleStartNextWeek}
-                className="w-full min-h-[46px] px-3.5 rounded-xl bg-[#162d4b] hover:bg-[#1e3d66] text-white text-xs sm:text-sm font-bold flex items-center justify-between gap-2 cursor-pointer"
-              >
-                <span className="flex items-center gap-2">
-                  <CalendarPlus className="w-4 h-4 shrink-0" />
-                  <span>Start Next Week (+7 days)</span>
-                </span>
-                <span className="text-[11px] font-semibold opacity-80">
-                  Saves & keeps names
-                </span>
-              </button>
-            </div>
-          )}
-
-          {tab === 'history' && (
-            <div className="space-y-2.5">
-              <button
-                type="button"
-                onClick={() => saveCurrentToHistory(false)}
-                className="w-full min-h-[42px] px-3.5 rounded-xl bg-[#162d4b] hover:bg-[#1e3d66] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Save className="w-4 h-4 shrink-0" />
-                <span>Save Current Week ({history.length})</span>
-              </button>
-
-              {history.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 px-3 py-4 text-center text-xs text-slate-500 dark:text-slate-400 flex flex-col items-center gap-1">
-                  <Archive className="w-4 h-4 opacity-60" />
-                  <span>No saved weeks yet.</span>
                 </div>
-              ) : (
-                <div className="space-y-1.5">
-                  {history.map((item) => (
-                    <div
-                      key={item.id}
-                      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 p-2 flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                          {item.weekCommencing || 'Undated week'}
-                          {item.employee ? ` · ${item.employee}` : ''}
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate">
-                          {formatHoursDisplay(item.totalHours)} · {formatLodgeDisplay(item.totalLodge)}
-                          {item.savedAt ? ` · ${formatSavedTimestamp(item.savedAt)}` : ''}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleLoadWeek(item)}
-                          title="Load this week"
-                          className="min-h-[34px] px-2.5 rounded-lg bg-[#162d4b] hover:bg-[#1e3d66] dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-slate-950 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          <span>Load</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRepeatFromHistory(item)}
-                          title="Repeat for next week (+7 days)"
-                          className="min-h-[34px] px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
-                        >
-                          +7d
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteWeek(item.id)}
-                          aria-label="Delete saved week"
-                          className="min-h-[34px] min-w-[34px] rounded-lg flex items-center justify-center text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
+              </div>
+            )}
+
+            {tab === 'pay' && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5">
+                    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Days
                     </div>
-                  ))}
+                    <div className="text-sm font-extrabold tabular-nums text-slate-900 dark:text-white">
+                      {totals.workedDays}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5">
+                    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Hours
+                    </div>
+                    <div className="text-sm font-extrabold tabular-nums text-slate-900 dark:text-white">
+                      {formatHoursDisplay(sheet.totalHours.trim() || totals.autoHours || '0h')}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5">
+                    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Lodge
+                    </div>
+                    <div className="text-sm font-extrabold tabular-nums text-slate-900 dark:text-white">
+                      {formatLodgeDisplay(sheet.totalLodge.trim() || totals.autoLodge || '£0')}
+                    </div>
+                  </div>
                 </div>
-              )}
-            </div>
-          )}
 
-          {tab === 'theme' && (
-            <div className="space-y-2">
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0">
-                  Dark Mode
-                </span>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {themeOptions.map((opt) => {
-                    const Icon = opt.icon;
-                    const active = themeMode === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => onChangeThemeMode(opt.id)}
-                        className={`min-h-[36px] px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
-                          active
-                            ? 'border-[#162d4b] bg-[#162d4b] text-white dark:border-amber-500 dark:bg-amber-500 dark:text-slate-950'
-                            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
-                        }`}
-                      >
-                        <Icon className="w-3.5 h-3.5 shrink-0" />
-                        <span>{opt.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 px-2.5 py-1.5 flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="paper-rate-input"
+                      className="text-[11px] font-bold leading-tight text-slate-700 dark:text-slate-200"
+                    >
+                      Hourly rate
+                      <span className="block text-[10px] font-medium text-slate-400">£ / hr</span>
+                    </label>
+                    <input
+                      id="paper-rate-input"
+                      type="number"
+                      min={1}
+                      max={250}
+                      step="0.5"
+                      value={hourlyRate}
+                      onChange={(e) => {
+                        const val = Math.max(0, Number(e.target.value) || 0);
+                        setHourlyRate(val);
+                        savePaperHourlyRate(val);
+                      }}
+                      className="w-16 min-h-[34px] px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-right text-sm font-bold tabular-nums"
+                    />
+                  </div>
 
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0">
-                  Pen ink
-                </span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => applyInkColor('blue')}
-                    className={`min-h-[36px] px-3 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                      sheet.inkColor === 'blue'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900 dark:bg-blue-950/40 dark:text-blue-200'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#173b8f]" />
-                    Blue
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyInkColor('black')}
-                    className={`min-h-[36px] px-3 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                      sheet.inkColor === 'black'
-                        ? 'border-zinc-900 bg-zinc-100 text-zinc-900 dark:border-zinc-300 dark:bg-zinc-800 dark:text-white'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    <span className="w-2.5 h-2.5 rounded-full bg-zinc-900 dark:bg-zinc-200" />
-                    Black
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {tab === 'pay' && (
-            <div className="space-y-2">
-              <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5">
-                  <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    Days
-                  </div>
-                  <div className="text-sm font-extrabold tabular-nums text-slate-900 dark:text-white">
-                    {totals.workedDays}
-                  </div>
-                </div>
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5">
-                  <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    Hours
-                  </div>
-                  <div className="text-sm font-extrabold tabular-nums text-slate-900 dark:text-white">
-                    {formatHoursDisplay(sheet.totalHours.trim() || totals.autoHours || '0h')}
-                  </div>
-                </div>
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5">
-                  <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    Lodge
-                  </div>
-                  <div className="text-sm font-extrabold tabular-nums text-slate-900 dark:text-white">
-                    {formatLodgeDisplay(sheet.totalLodge.trim() || totals.autoLodge || '£0')}
+                  <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-2.5 py-1.5 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                      Total
+                    </span>
+                    <span className="text-base font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">
+                      £{netEstimated.toFixed(2)}
+                    </span>
                   </div>
                 </div>
               </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 px-2.5 py-1.5 flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="paper-rate-input"
-                    className="text-[11px] font-bold leading-tight text-slate-700 dark:text-slate-200"
-                  >
-                    Hourly rate
-                    <span className="block text-[10px] font-medium text-slate-400">£ / hr</span>
-                  </label>
-                  <input
-                    id="paper-rate-input"
-                    type="number"
-                    min={1}
-                    max={250}
-                    step="0.5"
-                    value={hourlyRate}
-                    onChange={(e) => {
-                      const val = Math.max(0, Number(e.target.value) || 0);
-                      setHourlyRate(val);
-                      savePaperHourlyRate(val);
-                    }}
-                    className="w-16 min-h-[34px] px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-right text-sm font-bold tabular-nums"
-                  />
-                </div>
-
-                <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-2.5 py-1.5 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                    Total
-                  </span>
-                  <span className="text-base font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">
-                    £{netEstimated.toFixed(2)}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </>
   );

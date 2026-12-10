@@ -33,6 +33,12 @@ export interface PaperSavedWeek {
   sheet: PaperSheetData;
 }
 
+export interface PaperWorkCategory {
+  id: string;
+  title: string;
+  items: string[];
+}
+
 export interface PaperPdfLayout {
   width: number;
   height: number;

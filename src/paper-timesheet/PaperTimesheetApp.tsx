@@ -5,9 +5,8 @@ import { MondayWeekStepper } from './MondayWeekStepper';
 import { PaperBottomBar, type BottomMenuId } from './PaperBottomBar';
 import { PaperCheckModal } from './PaperCheckModal';
 import { PaperPdfPreviewModal } from './PaperPdfPreviewModal';
-import { PaperPresetsSheet } from './PaperPresetsSheet';
 import { PaperSignatureDialog } from './PaperSignatureDialog';
-import { PaperToolsSheet } from './PaperToolsSheet';
+import { PaperToolsSheet, type ToolTab } from './PaperToolsSheet';
 import {
   createPaperSheetPdf,
   downloadPaperPdf,
@@ -399,8 +398,10 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
 
   const [activeMenu, setActiveMenu] = useState<BottomMenuId>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [presetsOpen, setPresetsOpen] = useState(false);
-  const [presetsInitialFocus, setPresetsInitialFocus] = useState<{
+  const [toolsInitialTab, setToolsInitialTab] = useState<ToolTab>('pay');
+  const [toolsOpenedFrom, setToolsOpenedFrom] = useState<'tools' | 'week'>('tools');
+  const [toolsOpenSeq, setToolsOpenSeq] = useState(0);
+  const [toolsInitialFocus, setToolsInitialFocus] = useState<{
     dayIndex: number;
     field: keyof PaperDayRow;
   } | null>(null);
@@ -2159,7 +2160,6 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         onSetActiveMenu={(menu) => {
           if (menu !== null) {
             setToolsOpen(false);
-            setPresetsOpen(false);
             setCheckOpen(false);
           }
           setActiveMenu(menu);
@@ -2173,30 +2173,48 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         onClearSignature={handleClearSignature}
         onClearAll={handleClearAll}
         toolsOpen={toolsOpen}
+        sitesOpen={toolsOpen && toolsOpenedFrom === 'week'}
         onOpenTools={() => {
           setCheckOpen(false);
-          setPresetsOpen(false);
-          setToolsOpen((v) => !v);
-        }}
-        presetsOpen={presetsOpen}
-        onOpenPresets={() => {
-          setCheckOpen(false);
-          if (toolsOpen) {
+          if (toolsOpen && toolsOpenedFrom === 'tools') {
             setToolsOpen(false);
             return;
           }
-          setPresetsInitialFocus(lastFocusedCellRef.current);
-          setPresetsOpen((v) => !v);
+          setToolsOpenedFrom('tools');
+          setToolsInitialTab('pay');
+          setToolsInitialFocus(lastFocusedCellRef.current);
+          setToolsOpenSeq((s) => s + 1);
+          setToolsOpen(true);
+        }}
+        onOpenWorks={() => {
+          setCheckOpen(false);
+          setToolsOpenedFrom('tools');
+          setToolsInitialTab('works');
+          setToolsInitialFocus(lastFocusedCellRef.current);
+          setToolsOpenSeq((s) => s + 1);
+          setToolsOpen(true);
+        }}
+        onOpenSites={() => {
+          setCheckOpen(false);
+          if (toolsOpen && toolsOpenedFrom === 'week') {
+            setToolsOpen(false);
+            return;
+          }
+          setToolsOpenedFrom('week');
+          setToolsInitialTab('sites');
+          setToolsInitialFocus(lastFocusedCellRef.current);
+          setToolsOpenSeq((s) => s + 1);
+          setToolsOpen(true);
         }}
         zoomPercent={zoomPercent}
         onToggleZoom={() => {
           setCheckOpen(false);
-          setPresetsOpen(false);
+          setToolsOpen(false);
           handleToggleZoom();
         }}
         onResetZoom={() => {
           setCheckOpen(false);
-          setPresetsOpen(false);
+          setToolsOpen(false);
           handleMaxZoom();
         }}
         pdfBusy={pdfBusy}
@@ -2204,17 +2222,19 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         checkOpen={checkOpen}
         onOpenCheck={() => {
           setToolsOpen(false);
-          setPresetsOpen(false);
           setShowMissingHighlights(true);
           setCheckOpen((v) => !v);
         }}
         onPdfAction={handlePdfAction}
       />
 
-      {/* Dedicated Paper Tools Modal */}
+      {/* Dedicated Paper Tools Modal (Pay, Theme, Works, Sites) */}
       <PaperToolsSheet
         open={toolsOpen}
         sheet={sheet}
+        initialTab={toolsInitialTab}
+        openSeq={toolsOpenSeq}
+        initialFocus={toolsInitialFocus}
         themeMode={themeMode}
         onChangeThemeMode={(mode) => {
           setThemeMode(mode);
@@ -2227,16 +2247,6 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
           );
         }}
         onClose={() => setToolsOpen(false)}
-        onUpdateSheet={commitSheetWithHistory}
-        onToast={showToast}
-      />
-
-      {/* Saved Work & Sites Quick Lists (Hold Tools) */}
-      <PaperPresetsSheet
-        open={presetsOpen}
-        sheet={sheet}
-        initialFocus={presetsInitialFocus}
-        onClose={() => setPresetsOpen(false)}
         onUpdateSheet={commitSheetWithHistory}
         onToast={showToast}
       />

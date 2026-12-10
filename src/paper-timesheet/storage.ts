@@ -4,6 +4,7 @@ import type {
   PaperSavedWeek,
   PaperSheetData,
   PaperThemeMode,
+  PaperWorkCategory,
   PenInkColor,
 } from './types';
 
@@ -23,46 +24,133 @@ const PAPER_SHEET_KEY = 'spv-paper-app-sheet-v1';
 const PAPER_HISTORY_KEY = 'spv-paper-app-history-v1';
 const PAPER_THEME_KEY = 'spv-paper-app-theme-v1';
 const PAPER_RATE_KEY = 'spv-paper-app-rate-v1';
-const PAPER_WORK_PRESETS_KEY = 'spv-paper-app-work-presets-v2';
-const LEGACY_PAPER_WORK_PRESETS_KEY = 'spv-paper-app-work-presets-v1';
-const PAPER_SITE_PRESETS_KEY = 'spv-paper-app-site-presets-v1';
-
-export const DEFAULT_PAPER_WORK_PRESETS: string[] = [
-  'Setting out & laser lines',
-  'Shop strip-out & demolition',
-  'Fitting plywood hoarding',
-  'Timber stud partitioning',
-  'Metal stud partitioning',
-  'Fixing ply pattressing & nogging',
-  'Plasterboarding & dry lining',
-  'Suspended ceiling grid & tiles',
-  'Timber flooring & subfloor prep',
-  'Boxing in pipes & services',
-  'Installing door frames & linings',
-  'Hanging doors & ironmongery',
-  'Fitting fire doors & seals',
-  'Fitting skirting & architraves',
-  'Fitting window boards & cills',
-  'Assembling & fitting shop counters',
-  'Fitting till points & cash desks',
-  'Installing wall panelling & slatwall',
-  'Fitting timber feature walls',
-  'Installing bespoke joinery units',
-  'Fitting shelving & display bays',
-  'Fitting perimeter bays & gondolas',
-  'Installing changing rooms & cubicles',
-  'Fitting worktops & laminates',
-  'Fitting trims, fillets & edge strips',
-  'Fitting mirrors & glazed screens',
-  'Installing handrails & balustrades',
-  'Scribing & making good joinery',
-  'Unloading & moving joinery materials',
-  'Snagging, adjustments & site tidy',
+const PAPER_WORK_PRESETS_KEY = 'spv-paper-app-work-presets-v3';
+const LEGACY_PAPER_WORK_PRESETS_V2_KEY = 'spv-paper-app-work-presets-v2';
+const PAPER_SITE_PRESETS_KEY = 'spv-paper-app-site-presets-v3';
+const LEGACY_PAPER_SITE_PRESETS_KEYS = [
+  'spv-paper-app-site-presets-v2',
+  'spv-paper-app-site-presets-v1',
 ];
 
+export const DEFAULT_PAPER_WORK_CATEGORIES: PaperWorkCategory[] = [
+  {
+    id: 'doors-frames-ironmongery',
+    title: '1. Doors, frames & ironmongery',
+    items: [
+      'Fitted door frames.',
+      'Fitted doors and ironmongery.',
+      'Fitted door handles, locks and hinges.',
+      'Adjusted doors and checked operation.',
+      'Fitted Enviro doors.',
+    ],
+  },
+  {
+    id: 'tages-wall-bulkheads',
+    title: '2. TAGES wall system & timber bulkheads',
+    items: [
+      'Set out and level TAGES wall uprights.',
+      'Install metal pans between TAGES uprights.',
+      'Fix TAGES uprights to wall.',
+      'Insert and align support bulkhead arms in TAGES uprights.',
+      'Check TAGES wall layout and alignment.',
+      'Install timber bulkhead framing above refrigeration units.',
+      'Fix laminated boards to timber bulkhead frames.',
+    ],
+  },
+  {
+    id: 'shopfronts-bulkheads',
+    title: '3. Shopfronts & bulkheads',
+    items: [
+      'Fixed framing to the shopfront.',
+      'Fixed plywood to the shopfront.',
+      'Fixed postforms to the shopfront.',
+      'Removed existing bulkheads.',
+      'Installed new bulkhead framing.',
+      'Fixed laminated boards to the bulkhead.',
+      'Completed bulkhead finishing works.',
+      'Removed pelmets.',
+    ],
+  },
+  {
+    id: 'boards-panels-ceilings',
+    title: '4. Boards, panels & ceilings',
+    items: [
+      'Fixed plywood panels.',
+      'Removed existing plywood panels.',
+      'Replaced damaged plywood panels.',
+      'Fixed cement boards.',
+      'Fixed laminated boards.',
+      'Installed ceiling tiles.',
+      'Removed damaged ceiling tiles.',
+      'Fixed boards to wall framing.',
+      'Fixed TAGES wall uprights and metal pans.',
+    ],
+  },
+  {
+    id: 'trims-protection-steel',
+    title: '5. Trims, protection & stainless steel',
+    items: [
+      'Installed skirting boards.',
+      'Installed bumper rails.',
+      'Fitted plastic angle trims.',
+      'Applied silicone sealant to joints.',
+      'Installed corner protection.',
+      'Fixed stainless steel panels.',
+    ],
+  },
+  {
+    id: 'snagging-cleaning-travel',
+    title: '6. Snagging, cleaning & travel',
+    items: [
+      'Completed snagging and adjustments.',
+      'Cleaned and tidied the work area.',
+      'Travelled between sites.',
+      'Travelling home.',
+    ],
+  },
+  {
+    id: 'general-site-works',
+    title: '7. General site works',
+    items: [
+      'Installed partition framing.',
+      'Fixed plasterboard to partition framing.',
+      'Prepared work areas and materials.',
+      'Installed fixtures and fittings.',
+      'Carried out shop refit works.',
+    ],
+  },
+  {
+    id: 'kitchen-units-enclosures',
+    title: '8. Kitchen units, cupboards & enclosures',
+    items: [
+      'Fitted kitchen cupboards.',
+      'Fitted kitchen worktops.',
+      'Fitted kitchen sinks.',
+      'Fitted cupboard panels and doors.',
+      'Installed the electrical cupboard enclosure.',
+      'Fitted plastic splashbacks.',
+      'Fitted toilet cupboards.',
+      'Laid tiles.',
+    ],
+  },
+  {
+    id: 'continuing-work',
+    title: '9. Continuing work',
+    items: [
+      'Continued with the morning’s work.',
+      'Continued with the previous day’s work.',
+    ],
+  },
+];
+
+export const DEFAULT_PAPER_WORK_PRESETS: string[] = DEFAULT_PAPER_WORK_CATEGORIES.flatMap(
+  (c) => c.items
+);
+
 export const DEFAULT_PAPER_SITE_PRESETS: string[] = [
-  'Yard / Depot',
-  'Workshop',
+  'Spar',
+  'Iceland',
+  'Cognita',
 ];
 
 function normalisePresetList(raw: unknown, maxLen: number): string[] {
@@ -82,49 +170,147 @@ function normalisePresetList(raw: unknown, maxLen: number): string[] {
   return out;
 }
 
-const LEGACY_ROOF_RE =
-  /\b(roof|rooflights?|overcladding|valley gutters?|gutters?|downpipes?|cladding|ridge|hip caps|asbestos|mewp|liner sheets)\b/i;
+const LEGACY_V2_SHOPFITTING_DEFAULTS = new Set([
+  'setting out & laser lines',
+  'shop strip-out & demolition',
+  'fitting plywood hoarding',
+  'timber stud partitioning',
+  'metal stud partitioning',
+  'fixing ply pattressing & nogging',
+  'plasterboarding & dry lining',
+  'suspended ceiling grid & tiles',
+  'timber flooring & subfloor prep',
+  'boxing in pipes & services',
+  'installing door frames & linings',
+  'hanging doors & ironmongery',
+  'fitting fire doors & seals',
+  'fitting skirting & architraves',
+  'fitting window boards & cills',
+  'assembling & fitting shop counters',
+  'fitting till points & cash desks',
+  'installing wall panelling & slatwall',
+  'fitting timber feature walls',
+  'installing bespoke joinery units',
+  'fitting shelving & display bays',
+  'fitting perimeter bays & gondolas',
+  'installing changing rooms & cubicles',
+  'fitting worktops & laminates',
+  'fitting trims, fillets & edge strips',
+  'fitting mirrors & glazed screens',
+  'installing handrails & balustrades',
+  'scribing & making good joinery',
+  'unloading & moving joinery materials',
+  'snagging, adjustments & site tidy',
+]);
 
-export function loadPaperWorkPresets(): string[] {
+function cloneDefaultWorkCategories(): PaperWorkCategory[] {
+  return DEFAULT_PAPER_WORK_CATEGORIES.map((c) => ({
+    id: c.id,
+    title: c.title,
+    items: [...c.items],
+  }));
+}
+
+function normaliseWorkCategories(raw: unknown): PaperWorkCategory[] {
+  if (!Array.isArray(raw)) return cloneDefaultWorkCategories();
+  const out: PaperWorkCategory[] = [];
+  const seenIds = new Set<string>();
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Record<string, unknown>;
+    const id = typeof rec.id === 'string' && rec.id.trim() ? rec.id.trim().slice(0, 64) : '';
+    const title =
+      typeof rec.title === 'string' && rec.title.trim() ? rec.title.trim().slice(0, 100) : '';
+    if (!id || !title || seenIds.has(id)) continue;
+    seenIds.add(id);
+    const items = normalisePresetList(rec.items, 350);
+    if (items.length === 0) continue;
+    out.push({ id, title, items });
+  }
+  return out;
+}
+
+export function loadPaperWorkCategories(): PaperWorkCategory[] {
   try {
     const raw = localStorage.getItem(PAPER_WORK_PRESETS_KEY);
     if (raw) {
-      return normalisePresetList(JSON.parse(raw), 350);
+      return normaliseWorkCategories(JSON.parse(raw));
     }
-    const legacyRaw = localStorage.getItem(LEGACY_PAPER_WORK_PRESETS_KEY);
-    if (legacyRaw) {
-      const legacyItems = normalisePresetList(JSON.parse(legacyRaw), 350).filter(
-        (item) => !LEGACY_ROOF_RE.test(item)
+    const defaults = cloneDefaultWorkCategories();
+    const defaultItemSet = new Set(DEFAULT_PAPER_WORK_PRESETS.map((i) => i.toLowerCase()));
+    const legacyV2Raw = localStorage.getItem(LEGACY_PAPER_WORK_PRESETS_V2_KEY);
+    if (legacyV2Raw) {
+      const customFromV2 = normalisePresetList(JSON.parse(legacyV2Raw), 350).filter(
+        (item) =>
+          !LEGACY_V2_SHOPFITTING_DEFAULTS.has(item.toLowerCase()) &&
+          !defaultItemSet.has(item.toLowerCase())
       );
-      const merged = normalisePresetList(
-        [...legacyItems, ...DEFAULT_PAPER_WORK_PRESETS],
-        350
-      );
-      localStorage.setItem(PAPER_WORK_PRESETS_KEY, JSON.stringify(merged));
-      return merged;
+      if (customFromV2.length > 0) {
+        const merged: PaperWorkCategory[] = [
+          { id: 'saved-custom', title: 'Saved custom work', items: customFromV2 },
+          ...defaults,
+        ];
+        localStorage.setItem(PAPER_WORK_PRESETS_KEY, JSON.stringify(merged));
+        return merged;
+      }
     }
-    return [...DEFAULT_PAPER_WORK_PRESETS];
+    return defaults;
   } catch {
-    return [...DEFAULT_PAPER_WORK_PRESETS];
+    return cloneDefaultWorkCategories();
   }
 }
 
-export function savePaperWorkPresets(items: string[]): void {
+export function savePaperWorkCategories(categories: PaperWorkCategory[]): void {
   try {
     localStorage.setItem(
       PAPER_WORK_PRESETS_KEY,
-      JSON.stringify(normalisePresetList(items, 350))
+      JSON.stringify(normaliseWorkCategories(categories))
     );
   } catch {
     // ignore storage errors
   }
 }
 
+export function loadPaperWorkPresets(): string[] {
+  return loadPaperWorkCategories().flatMap((c) => c.items);
+}
+
+export function savePaperWorkPresets(items: string[]): void {
+  const clean = normalisePresetList(items, 350);
+  savePaperWorkCategories(
+    clean.length > 0 ? [{ id: 'saved-custom', title: 'Saved work', items: clean }] : []
+  );
+}
+
+const LEGACY_DEFAULT_SITES = new Set([
+  'yard / depot',
+  'workshop',
+  'iceland leeds job 0001',
+  'spar bedford job 0002',
+  'cognita m.keynes job 0003',
+]);
+
 export function loadPaperSitePresets(): string[] {
   try {
     const raw = localStorage.getItem(PAPER_SITE_PRESETS_KEY);
-    if (!raw) return [...DEFAULT_PAPER_SITE_PRESETS];
-    return normalisePresetList(JSON.parse(raw), 180);
+    if (raw) {
+      return normalisePresetList(JSON.parse(raw), 180);
+    }
+    for (const legacyKey of LEGACY_PAPER_SITE_PRESETS_KEYS) {
+      const legacyRaw = localStorage.getItem(legacyKey);
+      if (legacyRaw) {
+        const legacyItems = normalisePresetList(JSON.parse(legacyRaw), 180).filter(
+          (item) => !LEGACY_DEFAULT_SITES.has(item.toLowerCase())
+        );
+        const merged = normalisePresetList(
+          [...legacyItems, ...DEFAULT_PAPER_SITE_PRESETS],
+          180
+        );
+        localStorage.setItem(PAPER_SITE_PRESETS_KEY, JSON.stringify(merged));
+        return merged;
+      }
+    }
+    return [...DEFAULT_PAPER_SITE_PRESETS];
   } catch {
     return [...DEFAULT_PAPER_SITE_PRESETS];
   }
