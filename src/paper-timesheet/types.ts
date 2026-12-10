@@ -69,16 +69,3 @@ export interface PaperMissingItem {
   field?: keyof PaperDayRow;
   isEmptyRow?: boolean;
 }
-
-export interface PaperTimesheetAppProps {
-  /** Render inside a host layout below a parent header (standalone full-viewport when false) */
-  embedded?: boolean;
-  /** Optional exit handler when embedded inside another app */
-  onExit?: () => void;
-  /** Optional handler to lock & return to host app */
-  onLockAndExit?: () => void;
-  /** Optional bridge to pull initial/current data from a parent sheet */
-  onPullExternalSheet?: () => PaperSheetData | null;
-  /** Optional handler to export standalone GitHub/Cloudflare ZIP bundle */
-  onDownloadZip?: () => void;
-}

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Info, Loader2, Lock, LogOut, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Info, Loader2, Trash2, X } from 'lucide-react';
 import { PaperAboutModal } from './PaperAboutModal';
 import { MondayWeekStepper } from './MondayWeekStepper';
 import { PaperBottomBar, type BottomMenuId } from './PaperBottomBar';
@@ -41,7 +41,6 @@ import type {
   PaperMissingItem,
   PaperSheetData,
   PaperThemeMode,
-  PaperTimesheetAppProps,
 } from './types';
 
 // Exact A4 point coordinates matching /assets/SPV-Blank-Timesheet.pdf
@@ -371,13 +370,7 @@ const TapToFocusPaperInput: React.FC<TapToFocusPaperInputProps> = ({
   );
 };
 
-export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
-  embedded = false,
-  onExit,
-  onLockAndExit,
-  onPullExternalSheet,
-  onDownloadZip,
-}) => {
+export const PaperTimesheetApp: React.FC = () => {
   const [sheet, setSheet] = useState<PaperSheetData>(() => loadPaperAppSheet());
   const sheetRef = useRef<PaperSheetData>(sheet);
   sheetRef.current = sheet;
@@ -464,8 +457,6 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     y: number;
     time: number;
   } | null>(null);
-
-  const showToast = useCallback((_msg: string) => {}, []);
 
   const [themeMode, setThemeMode] = useState<PaperThemeMode>(() => loadPaperThemeMode());
 
@@ -585,14 +576,13 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   }, []);
 
   const commitSheetWithHistory = useCallback(
-    (next: PaperSheetData, notice?: string) => {
+    (next: PaperSheetData) => {
       pushHistorySnapshot(sheetRef.current);
       typingUndoCapturedRef.current = false;
       setSheet(next);
       savePaperAppSheet(next);
-      if (notice) showToast(notice);
     },
-    [pushHistorySnapshot, showToast]
+    [pushHistorySnapshot]
   );
 
   // Used during character-by-character typing (captures snapshot on first keystroke in focused field)
@@ -631,8 +621,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     setSheet(prev);
     savePaperAppSheet(prev);
     setHistoryTick((t) => t + 1);
-    showToast('Undid last change.');
-  }, [showToast]);
+  }, []);
 
   const handleRedo = useCallback(() => {
     const stack = redoStackRef.current;
@@ -644,8 +633,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
     setSheet(next);
     savePaperAppSheet(next);
     setHistoryTick((t) => t + 1);
-    showToast('Redid change.');
-  }, [showToast]);
+  }, []);
 
   const handleClearDaysOnly = () => {
     const next: PaperSheetData = {
@@ -654,16 +642,16 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       totalHours: '',
       days: Array.from({ length: 7 }, blankPaperRow),
     };
-    commitSheetWithHistory(next, 'Cleared day rows (kept name & week).');
+    commitSheetWithHistory(next);
   };
 
   const handleClearSignature = () => {
     if (!sheetRef.current.signature) return;
-    commitSheetWithHistory({ ...sheetRef.current, signature: null }, 'Signature cleared.');
+    commitSheetWithHistory({ ...sheetRef.current, signature: null });
   };
 
   const handleClearAll = () => {
-    commitSheetWithHistory(blankPaperAppSheet(sheetRef.current.inkColor), 'Paper sheet cleared.');
+    commitSheetWithHistory(blankPaperAppSheet(sheetRef.current.inkColor));
   };
 
   const updateDayField = (dayIndex: number, field: keyof PaperDayRow, value: string) => {
@@ -759,7 +747,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         }
         return nextRow;
       });
-      commitSheetWithHistory({ ...current, days }, `Cleared ${target.label}.`);
+      commitSheetWithHistory({ ...current, days });
       setPendingClearTarget(null);
     },
     [commitSheetWithHistory]
@@ -1005,10 +993,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         }
       }
 
-      commitSheetWithHistory(
-        { ...currentSheet, days },
-        `Copied to ${targets.length} ${targets.length === 1 ? 'cell' : 'cells'}.`
-      );
+      commitSheetWithHistory({ ...currentSheet, days });
     };
 
     const cancelDrag = () => {
@@ -1342,22 +1327,16 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
       } else if (action === 'save') {
         downloadPaperPdf(blob, filename);
         setActiveMenu(null);
-        showToast('Official SPV PDF saved.');
       } else if (action === 'send') {
-        const result = await sharePaperPdfOnDevice(blob, filename, sheetRef.current);
+        await sharePaperPdfOnDevice(blob, filename, sheetRef.current);
         setActiveMenu(null);
-        if (result === 'shared') showToast('PDF ready in share sheet.');
-        else if (result === 'downloaded') showToast('PDF downloaded — attach in WhatsApp or email.');
       } else if (action === 'print') {
         const printed = await printPaperPdf(blob);
         setActiveMenu(null);
         if (!printed) {
           downloadPaperPdf(blob, filename);
-          showToast('Saved PDF so you can print from Files.');
         }
       }
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not prepare PDF.');
     } finally {
       setPdfBusy(false);
     }
@@ -1465,14 +1444,10 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
   return (
     <div
       ref={rootRef}
-      className={
-        !embedded || isFullScreen
-          ? 'fixed inset-0 z-50 flex flex-col bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden select-none paper-no-select'
-          : 'flex-1 flex flex-col min-h-0 bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden select-none paper-no-select'
-      }
+      className="fixed inset-0 z-50 flex flex-col bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden select-none paper-no-select"
     >
-      {/* Ultra-slim Header (standalone mode only, hidden when embedded or in Full Screen) */}
-      {!embedded && !isFullScreen && (
+      {/* Ultra-slim Header (hidden in Full Screen) */}
+      {!isFullScreen && (
         <header className="h-10 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
@@ -1494,28 +1469,6 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
               <Info className="w-3.5 h-3.5" />
               <span>About</span>
             </button>
-            {onExit && (
-              <button
-                type="button"
-                onClick={onExit}
-                className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1 cursor-pointer whitespace-nowrap"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Tools</span>
-              </button>
-            )}
-            {onLockAndExit && (
-              <button
-                type="button"
-                onClick={onLockAndExit}
-                title="Lock Paper Timesheet"
-                aria-label="Lock Paper Timesheet"
-                className="min-h-[32px] px-2.5 rounded-lg bg-[#162d4b] hover:bg-[#1e3d66] text-white text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Lock</span>
-              </button>
-            )}
           </div>
         </header>
       )}
@@ -2236,19 +2189,9 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
         openSeq={toolsOpenSeq}
         initialFocus={toolsInitialFocus}
         themeMode={themeMode}
-        onChangeThemeMode={(mode) => {
-          setThemeMode(mode);
-          showToast(
-            mode === 'auto'
-              ? 'Theme: Auto (system).'
-              : mode === 'dark'
-                ? 'Theme: Dark.'
-                : 'Theme: Light.'
-          );
-        }}
+        onChangeThemeMode={(mode) => setThemeMode(mode)}
         onClose={() => setToolsOpen(false)}
         onUpdateSheet={commitSheetWithHistory}
-        onToast={showToast}
       />
 
       {/* Foreman Signature Pad */}
@@ -2380,10 +2323,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
             <MondayWeekStepper
               weekCommencing={sheet.weekCommencing}
               onSelectMonday={(formatted) =>
-                commitSheetWithHistory(
-                  { ...sheet, weekCommencing: formatted },
-                  `W/C set to ${formatted}.`
-                )
+                commitSheetWithHistory({ ...sheet, weekCommencing: formatted })
               }
               onConfirmCenter={() => setWeekPickerOpen(false)}
             />
@@ -2393,7 +2333,7 @@ export const PaperTimesheetApp: React.FC<PaperTimesheetAppProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    commitSheetWithHistory({ ...sheet, weekCommencing: '' }, 'Cleared Week commencing.');
+                    commitSheetWithHistory({ ...sheet, weekCommencing: '' });
                     setWeekPickerOpen(false);
                   }}
                   className="min-h-[42px] px-4 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-xs font-bold text-rose-700 dark:text-rose-300 cursor-pointer"

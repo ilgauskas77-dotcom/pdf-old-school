@@ -42,7 +42,7 @@ export const PaperPdfPreviewModal: React.FC<PaperPdfPreviewModalProps> = ({
     let cancelled = false;
     setLoading(true);
     setError('');
-    renderPdfBlobToPages(blobOrBlob(pdfBlob))
+    renderPdfBlobToPages(pdfBlob)
       .then((rendered) => {
         if (!cancelled) {
           setPages(rendered);
@@ -193,7 +193,3 @@ export const PaperPdfPreviewModal: React.FC<PaperPdfPreviewModalProps> = ({
     </div>
   );
 };
-
-function blobOrBlob(b: Blob): Blob {
-  return b;
-}

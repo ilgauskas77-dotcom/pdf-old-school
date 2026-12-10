@@ -271,17 +271,6 @@ export function savePaperWorkCategories(categories: PaperWorkCategory[]): void {
   }
 }
 
-export function loadPaperWorkPresets(): string[] {
-  return loadPaperWorkCategories().flatMap((c) => c.items);
-}
-
-export function savePaperWorkPresets(items: string[]): void {
-  const clean = normalisePresetList(items, 350);
-  savePaperWorkCategories(
-    clean.length > 0 ? [{ id: 'saved-custom', title: 'Saved work', items: clean }] : []
-  );
-}
-
 const LEGACY_DEFAULT_SITES = new Set([
   'yard / depot',
   'workshop',
@@ -483,55 +472,6 @@ export function loadPaperWeeksHistory(): PaperSavedWeek[] {
   } catch {
     return [];
   }
-}
-
-export function savePaperWeeksHistory(items: PaperSavedWeek[]): void {
-  try {
-    localStorage.setItem(PAPER_HISTORY_KEY, JSON.stringify(items.slice(0, 30)));
-  } catch {
-    // ignore storage errors
-  }
-}
-
-export function createPaperWeekSnapshot(sheet: PaperSheetData): PaperSavedWeek {
-  const totals = computePaperAppTotals(sheet);
-  return {
-    id: `week-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    savedAt: new Date().toISOString(),
-    weekCommencing: sheet.weekCommencing.trim(),
-    employee: sheet.employee.trim(),
-    totalHours: sheet.totalHours.trim() || totals.autoHours || '0h',
-    totalLodge: sheet.totalLodge.trim() || totals.autoLodge || '£0',
-    sheet: clonePaperSheet(sheet),
-  };
-}
-
-export function advanceWeekCommencing(current: string): string {
-  const trimmed = current.trim();
-  if (trimmed) {
-    let parsed: Date | null = null;
-    const slashMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
-    if (slashMatch) {
-      const [, d, m, y] = slashMatch;
-      parsed = new Date(Number(y), Number(m) - 1, Number(d), 12, 0, 0);
-    } else if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-      parsed = new Date(`${trimmed}T12:00:00`);
-    } else {
-      const dt = new Date(trimmed);
-      if (!Number.isNaN(dt.getTime())) {
-        parsed = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), 12, 0, 0);
-      }
-    }
-    if (parsed && !Number.isNaN(parsed.getTime())) {
-      parsed.setDate(parsed.getDate() + 7);
-      return parsed.toLocaleDateString('en-GB', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      });
-    }
-  }
-  return formatLongDate(getMondayIso(1));
 }
 
 export function loadPaperThemeMode(): PaperThemeMode {
@@ -853,20 +793,6 @@ export function getMatchedMondayOffset(weekCommencing: string): number | null {
     if (formatLongDate(iso).toLowerCase() === lower) return offset;
   }
   return null;
-}
-
-export function hasAnySheetContent(sheet: PaperSheetData): boolean {
-  return Boolean(
-    sheet.employee.trim() ||
-      sheet.weekCommencing.trim() ||
-      sheet.foreman.trim() ||
-      sheet.signature ||
-      sheet.totalLodge.trim() ||
-      sheet.totalHours.trim() ||
-      sheet.days.some((d) =>
-        Object.values(d).some((v) => typeof v === 'string' && v.trim().length > 0)
-      )
-  );
 }
 
 export function getPaperMissingItems(sheet: PaperSheetData): PaperMissingItem[] {

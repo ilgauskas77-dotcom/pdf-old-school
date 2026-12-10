@@ -34,8 +34,7 @@ interface PaperToolsSheetProps {
   themeMode: PaperThemeMode;
   onChangeThemeMode: (mode: PaperThemeMode) => void;
   onClose: () => void;
-  onUpdateSheet: (next: PaperSheetData, notice?: string) => void;
-  onToast: (msg: string) => void;
+  onUpdateSheet: (next: PaperSheetData) => void;
 }
 
 export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
@@ -48,7 +47,6 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
   onChangeThemeMode,
   onClose,
   onUpdateSheet,
-  onToast,
 }) => {
   const [tab, setTab] = useState<ToolTab>(initialTab);
   const [selectedDay, setSelectedDay] = useState<number>(0);
@@ -87,7 +85,7 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
   if (!open) return null;
 
   const applyInkColor = (color: PenInkColor) => {
-    onUpdateSheet({ ...sheet, inkColor: color }, `Pen changed to ${color} biro.`);
+    onUpdateSheet({ ...sheet, inkColor: color });
   };
 
   const manualHoursMins = sheet.totalHours.trim()
@@ -196,7 +194,6 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
             workSlot={workSlot}
             onSelectWorkSlot={setWorkSlot}
             onUpdateSheet={onUpdateSheet}
-            onToast={onToast}
             onClose={onClose}
           />
         ) : (

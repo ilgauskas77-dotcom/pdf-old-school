@@ -38,7 +38,7 @@ interface PaperBottomBarProps {
   redoCount: number;
   onUndo: () => void;
   onRedo: () => void;
-  onUpdateSheet: (next: PaperSheetData, notice?: string) => void;
+  onUpdateSheet: (next: PaperSheetData) => void;
   onClearDaysOnly: () => void;
   onClearSignature: () => void;
   onClearAll: () => void;
@@ -170,7 +170,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
 
   const selectWeekOffset = (offsetWeeks: number) => {
     const formatted = formatLongDate(getMondayIso(offsetWeeks));
-    onUpdateSheet({ ...sheet, weekCommencing: formatted }, `W/C set to ${formatted}.`);
+    onUpdateSheet({ ...sheet, weekCommencing: formatted });
   };
 
   const matchedWeekOffset = getMatchedMondayOffset(sheet.weekCommencing);
@@ -262,10 +262,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                     <MondayWeekStepper
                       weekCommencing={sheet.weekCommencing}
                       onSelectMonday={(formatted) =>
-                        onUpdateSheet(
-                          { ...sheet, weekCommencing: formatted },
-                          `W/C set to ${formatted}.`
-                        )
+                        onUpdateSheet({ ...sheet, weekCommencing: formatted })
                       }
                       onConfirmCenter={() => setPickMondayOpen(false)}
                     />

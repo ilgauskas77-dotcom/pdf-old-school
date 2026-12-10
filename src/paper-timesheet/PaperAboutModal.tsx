@@ -35,7 +35,7 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
               About · Grandad Timesh*t
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-              Quick guide, features & phone home-screen setup
+              Latest guide, tap & hold controls & phone setup
             </p>
           </div>
           <button
@@ -57,12 +57,13 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
             </h3>
             <ul className="space-y-1 list-disc pl-4">
               <li>
-                <strong>Fill boxes:</strong> Tap any box on the sheet to type times, site or work
-                (e.g. <span className="font-semibold">730</span> becomes{' '}
-                <span className="font-semibold">07:30</span>; hours calculate as{' '}
-                <span className="font-semibold">8.5h</span> for half-hours,{' '}
-                <span className="font-semibold">8h</span> for whole hours, or{' '}
-                <span className="font-semibold">8h 45m</span> otherwise after 1h break).
+                <strong>Fill boxes:</strong> Tap any box to type times, site or work (e.g.{' '}
+                <span className="font-semibold">730</span> becomes{' '}
+                <span className="font-semibold">07:30</span>; hours auto-calculate after 1h break as{' '}
+                <span className="font-semibold">8.5h</span>,{' '}
+                <span className="font-semibold">8h</span> or{' '}
+                <span className="font-semibold">8h 45m</span>), or insert tasks and sites directly
+                from your saved lists.
               </li>
               <li>
                 <strong>Copy across days:</strong> Hold a filled box briefly and slide over other days
@@ -70,46 +71,50 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
               </li>
               <li>
                 <strong>Clear a box:</strong> Hold a filled site, morning or afternoon work box
-                steady for ~1.1 seconds to clear it. For time or lodge boxes, tapping places the
-                cursor at the end so Backspace clears it quickly.
+                steady (~1.1s) and confirm <strong>Yes</strong> to clear. Tapping time or lodge
+                boxes places the cursor at the end for quick Backspace clearing.
               </li>
               <li>
-                <strong>Check & Share:</strong> Tap the signature box to sign, then tap{' '}
-                <strong>Check</strong> (yellow) to see missing fields or <strong>Share</strong>{' '}
-                (green) when complete to share the A4 PDF.
+                <strong>Date & signature:</strong> Tap <strong>Week commencing</strong> to pick any
+                Monday (up to 3 weeks back), and tap the signature box for the{' '}
+                <strong>Foreman signature</strong>.
               </li>
             </ul>
           </section>
 
-          {/* Features */}
+          {/* Buttons (Tap & Hold) */}
           <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-1.5">
             <h3 className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
               <Wrench className="w-3.5 h-3.5 text-[#162d4b] dark:text-amber-400 shrink-0" />
-              <span>Buttons & Tools</span>
+              <span>Bottom Bar (Tap & Hold)</span>
             </h3>
-            <ul className="space-y-1">
+            <ul className="space-y-1.5">
               <li>
-                <strong>Week:</strong> Tap to pick Monday date, names, or one-tap Mon–Fri / Mon–Sun
-                fill (with £50 lodge); hold to open <strong>Sites</strong>.
+                <strong>Week:</strong> Tap for Monday presets, names,{' '}
+                <strong>Standard week Mon–Fri</strong> (Mon–Thu 07:00–19:00 · 11h + £50, Fri
+                07:00–16:30 · 8.5h) or <strong>Long week Mon–Sun</strong> (all 7 days 07:00–19:00
+                · 11h + £50); <strong>hold</strong> to open saved <strong>Sites</strong>.
               </li>
               <li>
-                <strong>Undo / Clear:</strong> Tap to undo last edit; hold to redo or clear days,
-                signature or sheet.
+                <strong>Undo / Clear:</strong> Tap to undo the last change; <strong>hold</strong> to
+                redo or clear days, signature, or the entire sheet.
               </li>
               <li>
-                <strong>Check / Share:</strong> Tap <strong>Check</strong> (yellow) to see missing
-                boxes, tap <strong>Share</strong> (green) to share immediately, or hold for Share,
-                Save, Print & Preview.
+                <strong>Check / Share:</strong> Tap <strong>Check</strong> (yellow) to view or jump
+                to missing boxes, tap <strong>Share</strong> (green) when complete to send the A4
+                PDF, or <strong>hold</strong> for Check, Share, Save PDF, Print & Preview.
               </li>
               <li>
-                <strong>Zoom:</strong> Pinch with two fingers on the sheet, double-tap any box, tap{' '}
-                <strong>Zoom</strong> (220% ↔ 100%), or hold <strong>Zoom</strong> for 300%
-                full-screen view.
+                <strong>Zoom:</strong> Pinch with two fingers, double-tap the sheet, tap{' '}
+                <strong>Zoom</strong> (220% ↔ 100%), or <strong>hold</strong> for 300% full-screen
+                view.
               </li>
               <li>
-                <strong>Tools:</strong> Tap for <strong>Pay</strong>, <strong>Theme</strong>,{' '}
-                <strong>Works</strong> & <strong>Sites</strong>; hold to open{' '}
-                <strong>Works</strong> directly.
+                <strong>Tools:</strong> Tap for <strong>Pay</strong> (hours, lodge & 20% CIS net
+                estimate), <strong>Theme</strong> (Light / Auto / Dark & Blue / Black pen),{' '}
+                <strong>Works</strong> (9 collapsed shopfitting categories + custom saved tasks) &{' '}
+                <strong>Sites</strong>; <strong>hold</strong> to open <strong>Works</strong>{' '}
+                directly.
               </li>
             </ul>
           </section>

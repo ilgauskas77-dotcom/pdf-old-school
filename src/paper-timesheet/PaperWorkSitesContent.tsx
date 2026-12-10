@@ -12,7 +12,6 @@ import {
   DEFAULT_PAPER_SITE_PRESETS,
   DEFAULT_PAPER_WORK_CATEGORIES,
   DEFAULT_PAPER_WORK_PRESETS,
-  PAPER_DAYS,
   PAPER_SHORT_DAYS,
   loadPaperSitePresets,
   loadPaperWeeksHistory,
@@ -33,8 +32,7 @@ interface PaperWorkSitesContentProps {
   onSelectDay: (dayIndex: number) => void;
   workSlot: WorkSlot;
   onSelectWorkSlot: (slot: WorkSlot) => void;
-  onUpdateSheet: (next: PaperSheetData, notice?: string) => void;
-  onToast: (msg: string) => void;
+  onUpdateSheet: (next: PaperSheetData) => void;
   onClose: () => void;
 }
 
@@ -47,7 +45,6 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
   workSlot,
   onSelectWorkSlot,
   onUpdateSheet,
-  onToast,
   onClose,
 }) => {
   const [workCategories, setWorkCategories] = useState<PaperWorkCategory[]>(() =>
@@ -153,7 +150,6 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
     const list = tab === 'work' ? allWorkItems : sitePresets;
     const exists = list.some((x) => x.toLowerCase() === trimmed.toLowerCase());
     if (exists) {
-      onToast('Already in your saved list.');
       return;
     }
     if (tab === 'work') {
@@ -171,10 +167,8 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
       }
       saveCategories(next);
       setExpandedCategoryId('saved-custom');
-      onToast(`Saved work: "${trimmed}"`);
     } else {
       saveSiteList([trimmed, ...sitePresets]);
-      onToast(`Saved site: "${trimmed}"`);
     }
     setNewText('');
   };
@@ -206,7 +200,6 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
       });
       const next = customCategory ? [customCategory, ...restoredDefaults] : restoredDefaults;
       saveCategories(next);
-      onToast(`Restored ${DEFAULT_PAPER_WORK_PRESETS.length} default work items.`);
     } else {
       const merged = [...sitePresets];
       const existing = new Set(merged.map((x) => x.toLowerCase()));
@@ -214,7 +207,6 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
         if (!existing.has(def.toLowerCase())) merged.push(def);
       }
       saveSiteList(merged);
-      onToast('Restored default sites.');
     }
   };
 
@@ -222,11 +214,7 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
     const days = sheet.days.map((row, idx) =>
       idx === selectedDay ? { ...row, [workSlot]: text } : row
     );
-    const slotLabel = workSlot === 'amWork' ? 'AM' : 'PM';
-    onUpdateSheet(
-      { ...sheet, days },
-      `${PAPER_SHORT_DAYS[selectedDay]} ${slotLabel}: ${text}`
-    );
+    onUpdateSheet({ ...sheet, days });
 
     if (workSlot === 'amWork' && !sheet.days[selectedDay]?.pmWork.trim()) {
       onSelectWorkSlot('pmWork');
@@ -246,10 +234,7 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
       }
       return idx === selectedDay ? { ...row, location: text } : row;
     });
-    onUpdateSheet(
-      { ...sheet, days },
-      monToFri ? `Mon–Fri site: ${text}` : `${PAPER_DAYS[selectedDay]} site: ${text}`
-    );
+    onUpdateSheet({ ...sheet, days });
   };
 
   const isSearching = filterText.trim().length > 0;
