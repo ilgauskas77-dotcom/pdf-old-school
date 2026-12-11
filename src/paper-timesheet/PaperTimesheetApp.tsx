@@ -1348,6 +1348,12 @@ export const PaperTimesheetApp: React.FC = () => {
   const missingKeys = useMemo(() => new Set(missingItems.map((m) => m.key)), [missingItems]);
   const completion = useMemo(() => getPaperCompletionProgress(sheet), [sheet]);
   const isSorted = missingItems.length === 0;
+  const headerHoursDisplay = formatHoursDisplay(
+    sheet.totalHours.trim() || totals.autoHours || '0h'
+  );
+  const headerLodgeDisplay = formatLodgeDisplay(
+    sheet.totalLodge.trim() || totals.autoLodge || '£0'
+  );
 
   const handleJumpToMissing = useCallback((item: PaperMissingItem) => {
     setShowMissingHighlights(true);
@@ -1451,18 +1457,11 @@ export const PaperTimesheetApp: React.FC = () => {
     >
       {/* Top Header (hidden in Full Screen) */}
       {!isFullScreen && (
-        <header className="min-h-12 py-1.5 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-2.5">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-3 min-w-0">
-            <span className="text-sm sm:text-base font-extrabold tracking-tight leading-tight text-slate-900 dark:text-white whitespace-nowrap truncate">
-              Grandad Timesh*t
+        <header className="h-12 sm:h-[52px] shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-2.5 sm:px-5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <span className="text-[15px] sm:text-lg font-extrabold tracking-tight leading-none text-slate-900 dark:text-white whitespace-nowrap truncate">
+              GranSheet
             </span>
-            <span className="text-sm sm:text-base font-extrabold leading-tight text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap">
-              {formatHoursDisplay(sheet.totalHours.trim() || totals.autoHours || '0h')} ·{' '}
-              {formatLodgeDisplay(sheet.totalLodge.trim() || totals.autoLodge || '£0')}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -1475,10 +1474,10 @@ export const PaperTimesheetApp: React.FC = () => {
               }}
               aria-label={
                 isSorted
-                  ? 'Sorted: all required fields are complete'
+                  ? 'Sorted: all required fields are complete, tap for hours and lodge summary'
                   : `In progress: ${completion.percent}% complete, tap to view missing fields`
               }
-              className={`relative overflow-hidden min-h-[34px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-lg text-xs sm:text-sm font-extrabold tracking-tight leading-none flex items-center justify-center whitespace-nowrap cursor-pointer active:scale-95 transition-all ${
+              className={`relative overflow-hidden shrink-0 min-h-[34px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-lg text-xs sm:text-sm font-extrabold tracking-tight leading-none flex items-center justify-center whitespace-nowrap cursor-pointer active:scale-95 transition-all ${
                 isSorted
                   ? 'bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-600 shadow-xs'
                   : 'border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-amber-400'
@@ -1506,14 +1505,17 @@ export const PaperTimesheetApp: React.FC = () => {
                 </>
               )}
             </button>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setAboutOpen(true)}
-              aria-label="About Grandad Timesh*t"
-              className="min-h-[34px] sm:min-h-[36px] px-3 sm:px-3.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              aria-label="How to use GranSheet"
+              className="min-h-[34px] sm:min-h-[36px] px-2.5 sm:px-3.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Info className="w-4 h-4 shrink-0" />
-              <span>About</span>
+              <span>How to use</span>
             </button>
           </div>
         </header>
@@ -2254,6 +2256,8 @@ export const PaperTimesheetApp: React.FC = () => {
         open={checkOpen}
         missing={missingItems}
         completionPercent={completion.percent}
+        hoursDisplay={headerHoursDisplay}
+        lodgeDisplay={headerLodgeDisplay}
         highlightsVisible={showMissingHighlights}
         onClose={() => setCheckOpen(false)}
         onJumpToMissing={handleJumpToMissing}

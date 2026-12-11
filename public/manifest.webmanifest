@@ -1,7 +1,7 @@
 {
-  "name": "Grandad Timesh*t",
-  "short_name": "Grandad Timesh*t",
-  "description": "One-handed Grandad Timesh*t with A4 PDF export and drag-to-copy cells.",
+  "name": "GranSheet",
+  "short_name": "GranSheet",
+  "description": "One-handed GranSheet with A4 PDF export and drag-to-copy cells.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -22,7 +22,7 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="About Grandad Timesh*t"
+      aria-label="How to use GranSheet"
       className="fixed inset-0 z-[68] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/65 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -32,7 +32,7 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
         <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-50 truncate">
-              About · Grandad Timesh*t
+              How to use · GranSheet
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
               Latest guide, tap & hold controls & phone setup
@@ -41,7 +41,7 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close about dialog"
+            aria-label="Close how to use dialog"
             className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />

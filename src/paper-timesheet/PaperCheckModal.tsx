@@ -15,6 +15,8 @@ interface PaperCheckModalProps {
   open: boolean;
   missing: PaperMissingItem[];
   completionPercent?: number;
+  hoursDisplay?: string;
+  lodgeDisplay?: string;
   highlightsVisible: boolean;
   onClose: () => void;
   onJumpToMissing: (item: PaperMissingItem) => void;
@@ -27,6 +29,8 @@ export const PaperCheckModal: React.FC<PaperCheckModalProps> = ({
   open,
   missing,
   completionPercent,
+  hoursDisplay,
+  lodgeDisplay,
   highlightsVisible,
   onClose,
   onJumpToMissing,
@@ -112,14 +116,36 @@ export const PaperCheckModal: React.FC<PaperCheckModalProps> = ({
           )}
 
           {ready ? (
-            <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/30 p-5 text-center space-y-2">
+            <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/30 p-5 text-center space-y-3">
               <CheckCircle2 className="w-10 h-10 text-emerald-600 dark:text-emerald-400 mx-auto" />
-              <p className="text-base font-extrabold text-emerald-950 dark:text-emerald-100">
-                All done — Sorted!
-              </p>
-              <p className="text-xs text-emerald-800 dark:text-emerald-300">
-                Your SPV Paper Timesheet is complete and ready to send.
-              </p>
+              <div className="space-y-1">
+                <p className="text-base font-extrabold text-emerald-950 dark:text-emerald-100">
+                  All done — Sorted!
+                </p>
+                <p className="text-xs text-emerald-800 dark:text-emerald-300">
+                  Your SPV Paper Timesheet is complete and ready to send.
+                </p>
+              </div>
+              {(hoursDisplay || lodgeDisplay) && (
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-white/80 dark:bg-slate-900/60 px-3 py-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                      Hours
+                    </div>
+                    <div className="text-lg font-extrabold tabular-nums text-emerald-950 dark:text-white">
+                      {hoursDisplay || '0h'}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-white/80 dark:bg-slate-900/60 px-3 py-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                      Lodge
+                    </div>
+                    <div className="text-lg font-extrabold tabular-nums text-emerald-950 dark:text-white">
+                      {lodgeDisplay || '£0'}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="space-y-1.5">
