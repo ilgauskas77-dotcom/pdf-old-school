@@ -215,16 +215,7 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
       idx === selectedDay ? { ...row, [workSlot]: text } : row
     );
     onUpdateSheet({ ...sheet, days });
-
-    if (workSlot === 'amWork' && !sheet.days[selectedDay]?.pmWork.trim()) {
-      onSelectWorkSlot('pmWork');
-    } else if (workSlot === 'pmWork' && selectedDay < 4) {
-      const nextDay = selectedDay + 1;
-      if (!sheet.days[nextDay]?.amWork.trim()) {
-        onSelectDay(nextDay);
-        onSelectWorkSlot('amWork');
-      }
-    }
+    onClose();
   };
 
   const handleApplySite = (text: string, monToFri = false) => {
@@ -235,6 +226,7 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
       return idx === selectedDay ? { ...row, location: text } : row;
     });
     onUpdateSheet({ ...sheet, days });
+    onClose();
   };
 
   const isSearching = filterText.trim().length > 0;
@@ -469,33 +461,44 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
           filteredSites.map((item) => (
             <div
               key={item}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/45 flex items-center gap-1.5 p-1"
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/45 p-2 space-y-2"
             >
-              <button
-                type="button"
-                onClick={() => handleApplySite(item, false)}
-                className="flex-1 min-w-0 min-h-[38px] px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold text-slate-900 dark:text-slate-100 hover:bg-sky-50 dark:hover:bg-sky-950/40 active:bg-sky-100 transition-colors cursor-pointer"
-              >
-                {item}
-              </button>
+              <div className="flex items-center justify-between gap-2 pl-1">
+                <span className="flex-1 min-w-0 text-xs sm:text-[13px] font-extrabold text-slate-900 dark:text-slate-100 leading-snug break-words">
+                  {item}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteSite(item)}
+                  aria-label={`Delete ${item}`}
+                  className="min-h-[32px] min-w-[32px] rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => handleApplySite(item, true)}
-                title="Fill site across Mon–Fri"
-                className="min-h-[34px] px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
-              >
-                Mon–Fri
-              </button>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleApplySite(item, false)}
+                  title={`Fill site for ${PAPER_SHORT_DAYS[selectedDay]}`}
+                  className="min-h-[38px] px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-sky-50 hover:border-sky-300 dark:hover:bg-sky-950/40 dark:hover:border-sky-700 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-1 cursor-pointer active:scale-[0.98] transition-all whitespace-nowrap"
+                >
+                  <span>Weekday</span>
+                  <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                    ({PAPER_SHORT_DAYS[selectedDay]})
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => handleDeleteSite(item)}
-                aria-label={`Delete ${item}`}
-                className="min-h-[34px] min-w-[34px] rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer shrink-0"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handleApplySite(item, true)}
+                  title="Fill site across Monday to Friday"
+                  className="min-h-[38px] px-2 rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/90 dark:bg-sky-950/35 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-xs font-bold text-sky-900 dark:text-sky-200 flex items-center justify-center cursor-pointer active:scale-[0.98] transition-all whitespace-nowrap"
+                >
+                  Monday to Friday
+                </button>
+              </div>
             </div>
           ))
         )}
@@ -514,7 +517,7 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
           </button>
         ) : (
           <span className="text-[11px] text-slate-500 dark:text-slate-400">
-            Tap site for {PAPER_SHORT_DAYS[selectedDay]} or Mon–Fri
+            Choose Weekday ({PAPER_SHORT_DAYS[selectedDay]}) or Monday to Friday
           </span>
         )}
         <button

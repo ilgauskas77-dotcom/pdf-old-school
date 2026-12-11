@@ -62,6 +62,15 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
       return;
     }
 
+    if (initialTab === 'sites') {
+      const firstOpenSiteIdx = sheet.days.findIndex(
+        (d, idx) => idx < 5 && !d.location.trim()
+      );
+      setSelectedDay(firstOpenSiteIdx >= 0 ? firstOpenSiteIdx : 0);
+      setWorkSlot('amWork');
+      return;
+    }
+
     const firstOpenWorkIdx = sheet.days.findIndex(
       (d, idx) => idx < 5 && (!d.amWork.trim() || !d.pmWork.trim())
     );
