@@ -40,6 +40,7 @@ interface PaperBottomBarProps {
   onRedo: () => void;
   onUpdateSheet: (next: PaperSheetData) => void;
   onClearDaysOnly: () => void;
+  onClearJobsOnly: () => void;
   onClearSignature: () => void;
   onClearAll: () => void;
   toolsOpen: boolean;
@@ -67,6 +68,7 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
   onRedo,
   onUpdateSheet,
   onClearDaysOnly,
+  onClearJobsOnly,
   onClearSignature,
   onClearAll,
   toolsOpen,
@@ -209,6 +211,9 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
   };
 
   const isZoomed = zoomPercent > 105;
+  const hasAnyJobs = sheet.days.some((row) =>
+    Boolean(row.location.trim() || row.amWork.trim() || row.pmWork.trim())
+  );
 
   return (
     <>
@@ -457,14 +462,28 @@ export const PaperBottomBar: React.FC<PaperBottomBarProps> = ({
                   </button>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearAll(true)}
-                  className="w-full min-h-[44px] rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  Clear entire sheet
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={!hasAnyJobs}
+                    onClick={() => {
+                      onClearJobsOnly();
+                      onSetActiveMenu(null);
+                    }}
+                    className="min-h-[44px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <Eraser className="w-4 h-4 shrink-0" />
+                    <span>Clear jobs only</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearAll(true)}
+                    className="min-h-[44px] px-2 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <Trash2 className="w-4 h-4 shrink-0" />
+                    <span>Clear entire sheet</span>
+                  </button>
+                </div>
               )}
             </div>
           )}

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Info, Loader2, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, Info, Loader2, Trash2, X } from 'lucide-react';
 import { PaperAboutModal } from './PaperAboutModal';
 import { MondayWeekStepper } from './MondayWeekStepper';
 import { PaperBottomBar, type BottomMenuId } from './PaperBottomBar';
@@ -642,6 +642,23 @@ export const PaperTimesheetApp: React.FC = () => {
       totalLodge: '',
       totalHours: '',
       days: Array.from({ length: 7 }, blankPaperRow),
+    };
+    commitSheetWithHistory(next);
+  };
+
+  const handleClearJobsOnly = () => {
+    const hasJobs = sheetRef.current.days.some((row) =>
+      Boolean(row.location.trim() || row.amWork.trim() || row.pmWork.trim())
+    );
+    if (!hasJobs) return;
+    const next: PaperSheetData = {
+      ...sheetRef.current,
+      days: sheetRef.current.days.map((row) => ({
+        ...row,
+        location: '',
+        amWork: '',
+        pmWork: '',
+      })),
     };
     commitSheetWithHistory(next);
   };
@@ -1484,7 +1501,10 @@ export const PaperTimesheetApp: React.FC = () => {
               }`}
             >
               {isSorted ? (
-                <span>sorted</span>
+                <span className="inline-flex items-center gap-1">
+                  <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[3] shrink-0" />
+                  <span>SORTED</span>
+                </span>
               ) : (
                 <>
                   <span
@@ -2171,6 +2191,7 @@ export const PaperTimesheetApp: React.FC = () => {
         onRedo={handleRedo}
         onUpdateSheet={commitSheetWithHistory}
         onClearDaysOnly={handleClearDaysOnly}
+        onClearJobsOnly={handleClearJobsOnly}
         onClearSignature={handleClearSignature}
         onClearAll={handleClearAll}
         toolsOpen={toolsOpen}

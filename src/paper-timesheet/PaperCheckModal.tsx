@@ -80,7 +80,7 @@ export const PaperCheckModal: React.FC<PaperCheckModalProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-50 truncate">
-                {ready ? 'Sorted!' : 'Please fill missing fields'}
+                {ready ? 'SORTED!' : 'Please fill missing fields'}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 {ready
@@ -120,7 +120,7 @@ export const PaperCheckModal: React.FC<PaperCheckModalProps> = ({
               <CheckCircle2 className="w-10 h-10 text-emerald-600 dark:text-emerald-400 mx-auto" />
               <div className="space-y-1">
                 <p className="text-base font-extrabold text-emerald-950 dark:text-emerald-100">
-                  All done — Sorted!
+                  All done — SORTED!
                 </p>
                 <p className="text-xs text-emerald-800 dark:text-emerald-300">
                   Your SPV Paper Timesheet is complete and ready to send.
