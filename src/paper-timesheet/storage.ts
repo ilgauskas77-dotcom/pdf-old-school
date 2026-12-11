@@ -877,6 +877,62 @@ export function getPaperMissingItems(sheet: PaperSheetData): PaperMissingItem[] 
   return missing;
 }
 
+export function getPaperCompletionProgress(sheet: PaperSheetData): {
+  filled: number;
+  total: number;
+  percent: number;
+} {
+  let total = 4; // employee, weekCommencing, foreman, signature
+  let filled = 0;
+
+  if (sheet.employee.trim()) filled++;
+  if (sheet.weekCommencing.trim()) filled++;
+  if (sheet.foreman.trim()) filled++;
+  if (sheet.signature) filled++;
+
+  const requiredFields: (keyof PaperDayRow)[] = [
+    'start',
+    'finish',
+    'hours',
+    'location',
+    'amWork',
+    'pmWork',
+  ];
+
+  sheet.days.forEach((row, i) => {
+    const hasAnyCell = Boolean(
+      row.start.trim() ||
+        row.finish.trim() ||
+        row.lodge.trim() ||
+        row.hours.trim() ||
+        row.location.trim() ||
+        row.amWork.trim() ||
+        row.pmWork.trim()
+    );
+
+    if (i >= 5 && !hasAnyCell) {
+      return;
+    }
+
+    total += requiredFields.length;
+    for (const field of requiredFields) {
+      if (row[field].trim()) filled++;
+    }
+  });
+
+  if (filled <= 0) {
+    return { filled: 0, total, percent: 0 };
+  }
+  if (filled >= total) {
+    return { filled: total, total, percent: 100 };
+  }
+  return {
+    filled,
+    total,
+    percent: Math.max(1, Math.min(99, Math.round((filled / total) * 100))),
+  };
+}
+
 export interface PaperMissingOverlayRect {
   key: string;
   label: string;

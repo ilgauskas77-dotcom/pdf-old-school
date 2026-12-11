@@ -26,6 +26,7 @@ import {
   formatLodgeDisplay,
   formatLodgeOnBlur,
   formatTimeOnBlur,
+  getPaperCompletionProgress,
   getPaperMissingItems,
   loadPaperAppSheet,
   loadPaperThemeMode,
@@ -1345,6 +1346,8 @@ export const PaperTimesheetApp: React.FC = () => {
   const totals = useMemo(() => computePaperAppTotals(sheet), [sheet]);
   const missingItems = useMemo(() => getPaperMissingItems(sheet), [sheet]);
   const missingKeys = useMemo(() => new Set(missingItems.map((m) => m.key)), [missingItems]);
+  const completion = useMemo(() => getPaperCompletionProgress(sheet), [sheet]);
+  const isSorted = missingItems.length === 0;
 
   const handleJumpToMissing = useCallback((item: PaperMissingItem) => {
     setShowMissingHighlights(true);
@@ -1446,27 +1449,70 @@ export const PaperTimesheetApp: React.FC = () => {
       ref={rootRef}
       className="fixed inset-0 z-50 flex flex-col bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden select-none paper-no-select"
     >
-      {/* Ultra-slim Header (hidden in Full Screen) */}
+      {/* Top Header (hidden in Full Screen) */}
       {!isFullScreen && (
-        <header className="h-10 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+        <header className="min-h-12 py-1.5 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-3 min-w-0">
+            <span className="text-sm sm:text-base font-extrabold tracking-tight leading-tight text-slate-900 dark:text-white whitespace-nowrap truncate">
               Grandad Timesh*t
             </span>
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums truncate">
+            <span className="text-sm sm:text-base font-extrabold leading-tight text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap">
               {formatHoursDisplay(sheet.totalHours.trim() || totals.autoHours || '0h')} ·{' '}
               {formatLodgeDisplay(sheet.totalLodge.trim() || totals.autoLodge || '£0')}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setToolsOpen(false);
+                setActiveMenu(null);
+                if (!isSorted) {
+                  setShowMissingHighlights(true);
+                }
+                setCheckOpen(true);
+              }}
+              aria-label={
+                isSorted
+                  ? 'Sorted: all required fields are complete'
+                  : `In progress: ${completion.percent}% complete, tap to view missing fields`
+              }
+              className={`relative overflow-hidden min-h-[34px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-lg text-xs sm:text-sm font-extrabold tracking-tight leading-none flex items-center justify-center whitespace-nowrap cursor-pointer active:scale-95 transition-all ${
+                isSorted
+                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-600 shadow-xs'
+                  : 'border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-amber-400'
+              }`}
+            >
+              {isSorted ? (
+                <span>sorted</span>
+              ) : (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-0 left-0 bg-amber-400 transition-[width] duration-300 ease-out"
+                    style={{ width: `${completion.percent}%` }}
+                  />
+                  <span className="relative z-10 text-slate-700 dark:text-slate-200">
+                    in progress
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 z-20 flex items-center justify-center text-slate-950 pointer-events-none transition-[clip-path] duration-300 ease-out"
+                    style={{ clipPath: `inset(0 ${100 - completion.percent}% 0 0)` }}
+                  >
+                    in progress
+                  </span>
+                </>
+              )}
+            </button>
             <button
               type="button"
               onClick={() => setAboutOpen(true)}
               aria-label="About Grandad Timesh*t"
-              className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="min-h-[34px] sm:min-h-[36px] px-3 sm:px-3.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <Info className="w-3.5 h-3.5" />
+              <Info className="w-4 h-4 shrink-0" />
               <span>About</span>
             </button>
           </div>
@@ -2207,11 +2253,13 @@ export const PaperTimesheetApp: React.FC = () => {
       <PaperCheckModal
         open={checkOpen}
         missing={missingItems}
+        completionPercent={completion.percent}
         highlightsVisible={showMissingHighlights}
         onClose={() => setCheckOpen(false)}
         onJumpToMissing={handleJumpToMissing}
         onToggleHighlights={() => setShowMissingHighlights((v) => !v)}
         onOpenPreview={() => handlePdfAction('preview')}
+        onShare={() => handlePdfAction('send')}
       />
 
       {/* Official PDF Preview Modal */}
