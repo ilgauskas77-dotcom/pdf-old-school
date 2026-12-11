@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ChevronDown,
   ChevronRight,
   Plus,
@@ -54,18 +55,28 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
   const [sitePresets, setSitePresets] = useState<string[]>(() => loadPaperSitePresets());
   const [newText, setNewText] = useState('');
   const [filterText, setFilterText] = useState('');
+  const [pendingSiteOverwrite, setPendingSiteOverwrite] = useState<{
+    site: string;
+    monToFri: boolean;
+    conflicts: Array<{ dayLabel: string; existing: string }>;
+  } | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setPendingSiteOverwrite(null);
+      return;
+    }
     setWorkCategories(loadPaperWorkCategories());
     setExpandedCategoryId(null);
     setSitePresets(loadPaperSitePresets());
     setNewText('');
     setFilterText('');
+    setPendingSiteOverwrite(null);
   }, [open]);
 
   useEffect(() => {
     setFilterText('');
+    setPendingSiteOverwrite(null);
   }, [tab]);
 
   const allWorkItems = useMemo(
@@ -218,21 +229,45 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
     onClose();
   };
 
-  const handleApplySite = (text: string, monToFri = false) => {
+  const commitApplySite = (text: string, monToFri: boolean) => {
     const days = sheet.days.map((row, idx) => {
       if (monToFri) {
         return idx < 5 ? { ...row, location: text } : row;
       }
       return idx === selectedDay ? { ...row, location: text } : row;
     });
+    setPendingSiteOverwrite(null);
     onUpdateSheet({ ...sheet, days });
     onClose();
+  };
+
+  const handleApplySite = (text: string, monToFri = false) => {
+    const targetIndices = monToFri ? [0, 1, 2, 3, 4] : [selectedDay];
+    const targetValue = text.trim();
+    const conflicts: Array<{ dayLabel: string; existing: string }> = [];
+
+    for (const idx of targetIndices) {
+      const existing = sheet.days[idx]?.location.trim() ?? '';
+      if (existing && existing !== targetValue) {
+        conflicts.push({
+          dayLabel: PAPER_SHORT_DAYS[idx] ?? `Day ${idx + 1}`,
+          existing,
+        });
+      }
+    }
+
+    if (conflicts.length > 0) {
+      setPendingSiteOverwrite({ site: text, monToFri, conflicts });
+      return;
+    }
+
+    commitApplySite(text, monToFri);
   };
 
   const isSearching = filterText.trim().length > 0;
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+    <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
       {/* Target Day + AM/PM Strip */}
       <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/35 space-y-1.5 shrink-0">
         <div className="grid grid-cols-7 gap-1">
@@ -528,6 +563,66 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
           Done
         </button>
       </div>
+
+      {/* Site Overwrite Confirmation Overlay */}
+      {pendingSiteOverwrite && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-label="Overwrite existing site"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPendingSiteOverwrite(null);
+          }}
+          className="absolute inset-0 z-20 bg-slate-950/45 backdrop-blur-[1px] flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700/70 shadow-2xl p-4 space-y-3">
+            <div className="flex items-start gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50 leading-tight">
+                  Overwrite existing site?
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
+                  Replace with <span className="font-bold text-slate-900 dark:text-white">“{pendingSiteOverwrite.site}”</span>?
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/75 dark:bg-amber-950/25 px-2.5 py-2 space-y-1 max-h-28 overflow-y-auto">
+              {pendingSiteOverwrite.conflicts.map((c) => (
+                <div
+                  key={c.dayLabel}
+                  className="text-xs flex items-baseline justify-between gap-2 text-amber-950 dark:text-amber-100"
+                >
+                  <span className="font-extrabold shrink-0">{c.dayLabel}:</span>
+                  <span className="truncate font-medium opacity-90">{c.existing}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingSiteOverwrite(null)}
+                className="min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  commitApplySite(pendingSiteOverwrite.site, pendingSiteOverwrite.monToFri)
+                }
+                className="min-h-[40px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer shadow-xs"
+              >
+                Overwrite
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
