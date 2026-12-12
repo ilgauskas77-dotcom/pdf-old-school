@@ -516,7 +516,7 @@ export const PaperAssistantModal: React.FC<PaperAssistantModalProps> = ({
       if (!res.ok) {
         if (res.status === 405) {
           throw new Error(
-            'Error 405: AI server route is not running on this static preview URL. Open the live Development App URL or re-publish the app so the backend server starts.'
+            'Klaida 405: šioje nuorodoje dar neįjungtas /api/assistant/parse serverinis maršrutas. Jei naudojate Cloudflare Pages (sheet.ilgo.fun), įkelkite atnaujintą kodą su /functions aplanku ir nustatykite GEMINI_API_KEY.'
           );
         }
         throw new Error(data.error || `Request failed (${res.status})`);
