@@ -1002,3 +1002,56 @@ export function getPaperMissingRegions(
 
   return rects;
 }
+
+export interface PaperWorkSlotTarget {
+  dayIndex: number;
+  workSlot: 'amWork' | 'pmWork';
+}
+
+export function getPaperRequiredWorkSlots(days: PaperDayRow[]): PaperWorkSlotTarget[] {
+  const slots: PaperWorkSlotTarget[] = [];
+  days.forEach((row, dayIndex) => {
+    const hasAnyCell = Boolean(
+      row.start.trim() ||
+        row.finish.trim() ||
+        row.lodge.trim() ||
+        row.hours.trim() ||
+        row.location.trim() ||
+        row.amWork.trim() ||
+        row.pmWork.trim()
+    );
+    if (dayIndex >= 5 && !hasAnyCell) return;
+    slots.push({ dayIndex, workSlot: 'amWork' });
+    slots.push({ dayIndex, workSlot: 'pmWork' });
+  });
+  return slots;
+}
+
+export function findNextMissingPaperWorkSlot(
+  days: PaperDayRow[],
+  after?: PaperWorkSlotTarget
+): PaperWorkSlotTarget | null {
+  const slots = getPaperRequiredWorkSlots(days);
+  if (slots.length === 0) return null;
+
+  const isMissing = (slot: PaperWorkSlotTarget) =>
+    !(days[slot.dayIndex]?.[slot.workSlot]?.trim() ?? '');
+
+  if (!after) {
+    return slots.find(isMissing) ?? null;
+  }
+
+  const afterOrder = after.dayIndex * 2 + (after.workSlot === 'pmWork' ? 1 : 0);
+  const forward = slots.find((slot) => {
+    const order = slot.dayIndex * 2 + (slot.workSlot === 'pmWork' ? 1 : 0);
+    return order > afterOrder && isMissing(slot);
+  });
+  if (forward) return forward;
+
+  return (
+    slots.find((slot) => {
+      const order = slot.dayIndex * 2 + (slot.workSlot === 'pmWork' ? 1 : 0);
+      return order < afterOrder && isMissing(slot);
+    }) ?? null
+  );
+}

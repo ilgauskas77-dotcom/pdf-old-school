@@ -14,6 +14,7 @@ import {
 } from './PaperWorkSitesContent';
 import {
   computePaperAppTotals,
+  findNextMissingPaperWorkSlot,
   formatHoursDisplay,
   formatLodgeDisplay,
   loadPaperHourlyRate,
@@ -56,29 +57,63 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
   useEffect(() => {
     if (!open) return;
     setTab(initialTab);
-    if (initialFocus) {
-      setSelectedDay(initialFocus.dayIndex);
-      setWorkSlot(initialFocus.field === 'pmWork' ? 'pmWork' : 'amWork');
-      return;
-    }
 
     if (initialTab === 'sites') {
-      const firstOpenSiteIdx = sheet.days.findIndex(
-        (d, idx) => idx < 5 && !d.location.trim()
-      );
-      setSelectedDay(firstOpenSiteIdx >= 0 ? firstOpenSiteIdx : 0);
+      if (initialFocus) {
+        setSelectedDay(initialFocus.dayIndex);
+      } else {
+        const firstOpenSiteIdx = sheet.days.findIndex(
+          (d, idx) => idx < 5 && !d.location.trim()
+        );
+        setSelectedDay(firstOpenSiteIdx >= 0 ? firstOpenSiteIdx : 0);
+      }
       setWorkSlot('amWork');
       return;
     }
 
-    const firstOpenWorkIdx = sheet.days.findIndex(
-      (d, idx) => idx < 5 && (!d.amWork.trim() || !d.pmWork.trim())
-    );
-    const dayIdx = firstOpenWorkIdx >= 0 ? firstOpenWorkIdx : 0;
-    setSelectedDay(dayIdx);
-    const row = sheet.days[dayIdx];
-    setWorkSlot(row && row.amWork.trim() && !row.pmWork.trim() ? 'pmWork' : 'amWork');
+    if (
+      initialFocus &&
+      (initialFocus.field === 'amWork' || initialFocus.field === 'pmWork') &&
+      !sheet.days[initialFocus.dayIndex]?.[initialFocus.field]?.trim()
+    ) {
+      setSelectedDay(initialFocus.dayIndex);
+      setWorkSlot(initialFocus.field);
+      return;
+    }
+
+    const firstMissingWork = findNextMissingPaperWorkSlot(sheet.days);
+    if (firstMissingWork) {
+      setSelectedDay(firstMissingWork.dayIndex);
+      setWorkSlot(firstMissingWork.workSlot);
+      return;
+    }
+
+    setSelectedDay(initialFocus?.dayIndex ?? 0);
+    setWorkSlot(initialFocus?.field === 'pmWork' ? 'pmWork' : 'amWork');
   }, [open, initialTab, openSeq, initialFocus]);
+
+  const handleSelectTab = (nextTab: ToolTab) => {
+    setTab(nextTab);
+    if (nextTab === 'works') {
+      const currentFilled = Boolean(sheet.days[selectedDay]?.[workSlot]?.trim());
+      if (currentFilled || selectedDay >= 5) {
+        const firstMissingWork = findNextMissingPaperWorkSlot(sheet.days);
+        if (firstMissingWork) {
+          setSelectedDay(firstMissingWork.dayIndex);
+          setWorkSlot(firstMissingWork.workSlot);
+        }
+      }
+    } else if (nextTab === 'sites') {
+      if (sheet.days[selectedDay]?.location.trim()) {
+        const firstOpenSiteIdx = sheet.days.findIndex(
+          (d, idx) => idx < 5 && !d.location.trim()
+        );
+        if (firstOpenSiteIdx >= 0) {
+          setSelectedDay(firstOpenSiteIdx);
+        }
+      }
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -179,7 +214,7 @@ export const PaperToolsSheet: React.FC<PaperToolsSheetProps> = ({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id)}
+                onClick={() => handleSelectTab(item.id)}
                 className={`min-h-[34px] px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                   active
                     ? 'bg-[#162d4b] text-white dark:bg-amber-500 dark:text-slate-950'

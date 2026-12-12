@@ -14,6 +14,7 @@ import {
   DEFAULT_PAPER_WORK_CATEGORIES,
   DEFAULT_PAPER_WORK_PRESETS,
   PAPER_SHORT_DAYS,
+  findNextMissingPaperWorkSlot,
   loadPaperSitePresets,
   loadPaperWeeksHistory,
   loadPaperWorkCategories,
@@ -226,7 +227,17 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
       idx === selectedDay ? { ...row, [workSlot]: text } : row
     );
     onUpdateSheet({ ...sheet, days });
-    onClose();
+
+    const nextMissing = findNextMissingPaperWorkSlot(days, {
+      dayIndex: selectedDay,
+      workSlot,
+    });
+    if (nextMissing) {
+      onSelectDay(nextMissing.dayIndex);
+      onSelectWorkSlot(nextMissing.workSlot);
+    } else {
+      onClose();
+    }
   };
 
   const commitApplySite = (text: string, monToFri: boolean) => {
@@ -273,18 +284,53 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
         <div className="grid grid-cols-7 gap-1">
           {PAPER_SHORT_DAYS.map((shortDay, idx) => {
             const active = selectedDay === idx;
+            const row = sheet.days[idx];
+            const hasActivity = Boolean(
+              row &&
+                (row.start.trim() ||
+                  row.finish.trim() ||
+                  row.lodge.trim() ||
+                  row.hours.trim() ||
+                  row.location.trim() ||
+                  row.amWork.trim() ||
+                  row.pmWork.trim())
+            );
+            const dayNeedsWork =
+              tab === 'work' &&
+              (idx < 5 || hasActivity) &&
+              Boolean(!row?.amWork.trim() || !row?.pmWork.trim());
+            const dayWorkDone =
+              tab === 'work' &&
+              (idx < 5 || hasActivity) &&
+              Boolean(row?.amWork.trim() && row?.pmWork.trim());
+
             return (
               <button
                 key={shortDay}
                 type="button"
                 onClick={() => onSelectDay(idx)}
-                className={`min-h-[30px] rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                className={`min-h-[30px] px-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                   active
                     ? 'bg-[#162d4b] text-white dark:bg-amber-500 dark:text-slate-950 shadow-xs'
                     : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
                 }`}
               >
-                {shortDay}
+                <span>{shortDay}</span>
+                {dayNeedsWork ? (
+                  <span
+                    aria-hidden="true"
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      active ? 'bg-amber-300 dark:bg-slate-950' : 'bg-amber-500'
+                    }`}
+                  />
+                ) : dayWorkDone ? (
+                  <span
+                    aria-hidden="true"
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      active ? 'bg-emerald-300 dark:bg-emerald-900' : 'bg-emerald-500'
+                    }`}
+                  />
+                ) : null}
               </button>
             );
           })}
@@ -295,26 +341,52 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
             <button
               type="button"
               onClick={() => onSelectWorkSlot('amWork')}
-              className={`min-h-[30px] px-2 rounded-lg text-[11px] font-bold cursor-pointer transition-colors truncate ${
+              className={`min-h-[30px] px-2 rounded-lg text-[11px] font-bold cursor-pointer transition-colors truncate flex items-center justify-center gap-1.5 ${
                 workSlot === 'amWork'
                   ? 'bg-sky-600 text-white'
                   : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
               }`}
             >
-              Morning (AM)
-              {sheet.days[selectedDay]?.amWork.trim() ? ' · filled' : ''}
+              <span
+                aria-hidden="true"
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  sheet.days[selectedDay]?.amWork.trim()
+                    ? workSlot === 'amWork'
+                      ? 'bg-emerald-300'
+                      : 'bg-emerald-500'
+                    : workSlot === 'amWork'
+                      ? 'bg-amber-300'
+                      : 'bg-amber-500'
+                }`}
+              />
+              <span className="truncate">
+                Morning (AM){sheet.days[selectedDay]?.amWork.trim() ? ' · filled' : ' · empty'}
+              </span>
             </button>
             <button
               type="button"
               onClick={() => onSelectWorkSlot('pmWork')}
-              className={`min-h-[30px] px-2 rounded-lg text-[11px] font-bold cursor-pointer transition-colors truncate ${
+              className={`min-h-[30px] px-2 rounded-lg text-[11px] font-bold cursor-pointer transition-colors truncate flex items-center justify-center gap-1.5 ${
                 workSlot === 'pmWork'
                   ? 'bg-sky-600 text-white'
                   : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
               }`}
             >
-              Afternoon (PM)
-              {sheet.days[selectedDay]?.pmWork.trim() ? ' · filled' : ''}
+              <span
+                aria-hidden="true"
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  sheet.days[selectedDay]?.pmWork.trim()
+                    ? workSlot === 'pmWork'
+                      ? 'bg-emerald-300'
+                      : 'bg-emerald-500'
+                    : workSlot === 'pmWork'
+                      ? 'bg-amber-300'
+                      : 'bg-amber-500'
+                }`}
+              />
+              <span className="truncate">
+                Afternoon (PM){sheet.days[selectedDay]?.pmWork.trim() ? ' · filled' : ' · empty'}
+              </span>
             </button>
           </div>
         )}
