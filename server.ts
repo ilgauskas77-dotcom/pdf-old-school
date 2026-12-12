@@ -250,6 +250,29 @@ async function startServer() {
             .slice(0, 100)
         : [];
 
+      const memoryNotes = Array.isArray(body.memory)
+        ? body.memory
+            .filter((x): x is string => typeof x === 'string')
+            .map((x) => x.trim().slice(0, 180))
+            .filter(Boolean)
+            .slice(0, 25)
+        : [];
+
+      const sheetStatusObj =
+        body.sheetStatus && typeof body.sheetStatus === 'object'
+          ? (body.sheetStatus as Record<string, unknown>)
+          : null;
+      const statusSummary = sheetStatusObj
+        ? `Sheet review status: isSorted=${Boolean(sheetStatusObj.isSorted)}, totalHours="${sanitizeShortString(sheetStatusObj.hoursDisplay, 32)}", totalLodge="${sanitizeShortString(sheetStatusObj.lodgeDisplay, 32)}", hasSignature=${Boolean(sheetStatusObj.hasSignature)}, missingCount=${Number(sheetStatusObj.missingCount) || 0}${
+            Array.isArray(sheetStatusObj.missingLabels) && sheetStatusObj.missingLabels.length
+              ? `, missing=[${sheetStatusObj.missingLabels
+                  .filter((x): x is string => typeof x === 'string')
+                  .slice(0, 14)
+                  .join('; ')}]`
+              : ''
+          }`
+        : '';
+
       const history: IncomingHistoryItem[] = Array.isArray(body.history)
         ? body.history
             .filter(
@@ -274,44 +297,59 @@ async function startServer() {
       const historyBlock =
         history.length > 0
           ? `Recent conversation:\n${history
-              .map((h) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${h.text}`)
+              .map((h) => `${h.role === 'user' ? 'User' : 'Denzel'}: ${h.text}`)
               .join('\n')}\n`
           : '';
 
       const prompt = [
         sheetSummary,
+        statusSummary,
         sitePresets.length ? `Saved sites: ${sitePresets.join(' | ')}` : '',
         workPresets.length ? `Saved work tasks: ${workPresets.join(' | ')}` : '',
+        memoryNotes.length ? `Denzel personal memory: ${memoryNotes.join(' | ')}` : '',
         historyBlock,
         `User message: ${userText}`,
       ]
         .filter(Boolean)
         .join('\n\n');
 
-      const systemInstruction = `You are the GranSheet voice & text assistant for a UK shopfitting/construction worker.
+      const systemInstruction = `You are Denzel, the friendly, sharp voice & text AI assistant for GranSheet (a UK shopfitting/construction timesheet app).
 The user speaks or writes in Lithuanian, English, or mixed site slang (e.g., "Icelande", "Spare", "lodge 50", "dariau duris", "sukt gipsą", "lubas", "grindis", "plintusus", "nuo 7 iki 19").
 
 RULES:
 1. Map weekdays cleanly: 0=Monday (Pirmadienis), 1=Tuesday (Antradienis), 2=Wednesday (Trečiadienis), 3=Thursday (Ketvirtadienis), 4=Friday (Penktadienis), 5=Saturday (Šeštadienis), 6=Sunday (Sekmadienis).
-2. All timesheet box fields (location, amWork, pmWork) MUST be written in crisp, natural UK shopfitting English. Prefer matching exact saved site names (e.g., "Spar", "Iceland", "Cognita") and saved work phrasing where it fits, or write concise English work notes ending with a period (e.g., "Fitted doors and ironmongery.", "Installed ceiling tiles.", "Laid flooring.").
+2. All timesheet box fields (location, amWork, pmWork) MUST be written in crisp, natural UK shopfitting English. Prefer matching exact saved site names (e.g., "Spar", "Iceland", "Cognita") and saved work phrasing where it fits, or write concise English work notes ending with a period (e.g., "Fitted doors and ironmongery.", "Installed ceiling tiles.", "Laid flooring."). Use Denzel personal memory when interpreting custom nicknames, sites, names, or preferred task wording!
 3. CRITICAL WORK RULE:
    - Whenever the user describes work done on a day whose AM box is currently (blank) and they didn't specify afternoon-only, you MUST put that English work description in "amWork" AND put "Continued with the morning’s work." in "pmWork" (or split two distinct jobs into "amWork" and "pmWork").
    - NEVER output "Continued with the morning’s work." in "pmWork" unless "amWork" is also populated (either already non-blank on the sheet, or included in your same dayUpdate!).
    - If AM on that day is already filled and PM is (blank), fill "pmWork" unless the user explicitly asked to replace morning work.
-4. Times: Use HH:MM 24-hour format (e.g., "07:00", "19:00", "16:30"). In UK construction, "nuo 7 iki 7" or "7 to 7" means "07:00" to "19:00"; "iki pusės penkių" or "until 4:30" means "16:30". Do not invent start/finish times if the user only mentioned work or site!
-5. Lodge: Format as "£50" etc. only if mentioned or implied (e.g. standard week).
-6. Standard week: Mon-Thu 07:00-19:00 with £50 lodge, Fri 07:00-16:30 with no lodge.
-7. Only return fields the user actually asked to set, change, or clear. If the user is just asking a question (e.g., total hours, what is missing), return dayUpdates: [] and answer clearly in reply.
-8. Reply briefly (1-3 sentences) in the SAME language the user used (Lithuanian if user spoke/typed Lithuanian, English if English), matching ONLY what you actually placed in dayUpdates.
+4. WEEKLY & COPY COMMANDS:
+   - If the user asks to copy a day or jobs to other days (e.g., "nukopijuok pirmadienį iki penktadienio", "visą savaitę tas pats darbas kaip antradienį", "copy Tuesday to Wednesday and Thursday"), read the source day from the current sheet snapshot above and emit complete dayUpdates for every target day!
+   - "Standartinė savaitė" / "standard week": Mon-Thu start="07:00", finish="19:00", lodge="£50"; Fri start="07:00", finish="16:30", lodge="".
+   - "Ilga savaitė" / "long week": Mon-Sun start="07:00", finish="19:00", lodge="£50".
+   - Week date: set headerUpdates.weekOffset (0=this week, -1=last week, -2=2 weeks ago, -3=3 weeks ago) if asked to switch weeks.
+5. CONFLICT / OVERWRITE INTENT:
+   - Set "overwriteConfirmed": true on a dayUpdate ONLY when the user explicitly asks to replace, change, fix, or overwrite existing values (e.g., "pakeisk", "perrašyk", "vietoj Spar įrašyk Iceland", "replace", "change to").
+   - Otherwise set "overwriteConfirmed": false so the app can safely ask the user before overwriting non-empty boxes!
+6. TIMES & LODGE:
+   - Use HH:MM 24-hour format (e.g., "07:00", "19:00", "16:30"). In UK construction, "nuo 7 iki 7" / "7 to 7" = "07:00" to "19:00"; "iki pusės penkių" / "until 4:30" = "16:30". Never invent start/finish times if the user only mentioned work or site!
+   - Lodge format: "£50" etc. only if mentioned or standard/long week requested.
+7. MEMORY ("Atsimink..." / "Remember..."):
+   - If the user asks you to remember a recurring site, worker/foreman name, or preferred task wording (e.g., "atsimink, kad mano vardas Tomas", "atsimink kad durys reiškia Fitted Enviro doors"), put short crisp English/LT note(s) in "memorySave". If they ask to forget something, put matching text in "memoryForget".
+8. PRE-SEND CHECK & SHARE ACTIONS:
+   - Look at "Sheet review status" above when the user asks if everything is ready, total hours/lodge, or what is missing ("patikrink prieš siunčiant", "ar viskas užpildyta?", "paruošk PDF", "siųsk PDF").
+   - Set action="check" when they ask to review/check what's missing; action="share" when they ask to send/share the PDF; action="preview" when they ask to preview the PDF; otherwise action="none".
+9. Reply briefly (1-3 sentences) as Denzel in the SAME language the user used (Lithuanian if user spoke/typed Lithuanian, English if English), matching ONLY what you actually placed in dayUpdates or observed in Sheet review status.
 
 EXAMPLE:
 User: "Antradienį Spar dariau duris, ketvirtadienį Icelande lubas" (when Tue and Thu AM/PM are blank)
 Output:
 {
   "reply": "Įrašiau antradienio (Spar – durys) ir ketvirtadienio (Iceland – lubos) darbus.",
+  "action": "none",
   "dayUpdates": [
-    { "dayIndex": 1, "location": "Spar", "amWork": "Fitted doors and ironmongery.", "pmWork": "Continued with the morning’s work." },
-    { "dayIndex": 3, "location": "Iceland", "amWork": "Installed ceiling tiles.", "pmWork": "Continued with the morning’s work." }
+    { "dayIndex": 1, "location": "Spar", "amWork": "Fitted doors and ironmongery.", "pmWork": "Continued with the morning’s work.", "overwriteConfirmed": false },
+    { "dayIndex": 3, "location": "Iceland", "amWork": "Installed ceiling tiles.", "pmWork": "Continued with the morning’s work.", "overwriteConfirmed": false }
   ]
 }`;
 
@@ -321,7 +359,22 @@ Output:
           reply: {
             type: Type.STRING,
             description:
-              'Short, helpful reply in the same language the user used (Lithuanian or English).',
+              'Short, helpful reply as Denzel in the same language the user used (Lithuanian or English).',
+          },
+          action: {
+            type: Type.STRING,
+            description:
+              'Optional UI action: "none" (default), "check" (review missing/totals), "share" (send/share PDF), "preview" (open PDF preview).',
+          },
+          memorySave: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description: 'Short persistent facts or site/task preferences user asked Denzel to remember.',
+          },
+          memoryForget: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description: 'Keywords/notes user asked Denzel to forget from memory.',
           },
           headerUpdates: {
             type: Type.OBJECT,
@@ -363,6 +416,11 @@ Output:
                 },
                 clearDay: { type: Type.BOOLEAN },
                 clearJobs: { type: Type.BOOLEAN },
+                overwriteConfirmed: {
+                  type: Type.BOOLEAN,
+                  description:
+                    'Set true ONLY if the user explicitly asked to change, replace, or overwrite existing entries.',
+                },
               },
               propertyOrdering: [
                 'dayIndex',
@@ -375,6 +433,7 @@ Output:
                 'pmWork',
                 'clearDay',
                 'clearJobs',
+                'overwriteConfirmed',
               ],
               required: ['dayIndex'],
             },
@@ -427,9 +486,22 @@ Output:
         parsed = JSON.parse(rawJson) as Record<string, unknown>;
       }
 
+      const rawAction = typeof parsed.action === 'string' ? parsed.action.trim().toLowerCase() : 'none';
+      const action =
+        rawAction === 'check' || rawAction === 'share' || rawAction === 'preview'
+          ? rawAction
+          : 'none';
+
       res.json({
         transcript: transcript || undefined,
         reply: typeof parsed.reply === 'string' ? parsed.reply : 'Done.',
+        action,
+        memorySave: Array.isArray(parsed.memorySave)
+          ? parsed.memorySave.filter((x): x is string => typeof x === 'string')
+          : undefined,
+        memoryForget: Array.isArray(parsed.memoryForget)
+          ? parsed.memoryForget.filter((x): x is string => typeof x === 'string')
+          : undefined,
         headerUpdates:
           parsed.headerUpdates && typeof parsed.headerUpdates === 'object'
             ? parsed.headerUpdates

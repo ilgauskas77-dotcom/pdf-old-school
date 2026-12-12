@@ -80,9 +80,9 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
                 <strong>Foreman signature</strong>.
               </li>
               <li>
-                <strong>AI Assistant:</strong> Drag the floating <strong>AI</strong> orb anywhere on
-                the screen so it never gets in the way, and tap it to speak or type (LT / EN) to
-                auto-fill your days.
+                <strong>Denzel (AI Assistant):</strong> Drag the floating <strong>Denzel</strong> orb
+                anywhere on screen, tap it to open chat, or <strong>hold it steady</strong> to speak
+                right away (LT / EN) and auto-fill days, copy weeks, check missing boxes, or share.
               </li>
             </ul>
           </section>

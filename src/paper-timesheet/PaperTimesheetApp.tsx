@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, Info, Loader2, Trash2, X } from 'lucide-react';
 import { PaperAboutModal } from './PaperAboutModal';
-import { PaperAssistantModal, PaperAssistantOrb } from './PaperAssistant';
+import { PaperDenzelAssistant } from './PaperAssistant';
 import { MondayWeekStepper } from './MondayWeekStepper';
 import { PaperBottomBar, type BottomMenuId } from './PaperBottomBar';
 import { PaperCheckModal } from './PaperCheckModal';
@@ -2431,9 +2431,9 @@ export const PaperTimesheetApp: React.FC = () => {
       {/* Quick Guide & Phone Install Info Modal */}
       <PaperAboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
 
-      {/* Draggable Floating AI Assistant Orb */}
-      <PaperAssistantOrb
-        visible={
+      {/* Denzel AI Voice & Text Assistant (Orb + Hold-to-Talk + Chat Modal) */}
+      <PaperDenzelAssistant
+        orbVisible={
           !isFullScreen &&
           !assistantOpen &&
           !aboutOpen &&
@@ -2444,22 +2444,33 @@ export const PaperTimesheetApp: React.FC = () => {
           !weekPickerOpen &&
           !activeMenu
         }
-        onOpen={() => {
+        modalOpen={assistantOpen}
+        sheet={sheet}
+        undoCount={undoCount}
+        sheetStatus={{
+          isSorted,
+          missingCount: missingItems.length,
+          missingLabels: missingItems.map((m) => m.label),
+          hoursDisplay: headerHoursDisplay,
+          lodgeDisplay: headerLodgeDisplay,
+          hasSignature: Boolean(sheet.signature),
+        }}
+        onOpenModal={() => {
           setActiveMenu(null);
           setCheckOpen(false);
           setToolsOpen(false);
           setAssistantOpen(true);
         }}
-      />
-
-      {/* AI Voice & Text Assistant Modal */}
-      <PaperAssistantModal
-        open={assistantOpen}
-        sheet={sheet}
-        undoCount={undoCount}
-        onClose={() => setAssistantOpen(false)}
+        onCloseModal={() => setAssistantOpen(false)}
         onUpdateSheet={commitSheetWithHistory}
         onUndo={handleUndo}
+        onOpenCheck={() => {
+          setToolsOpen(false);
+          setShowMissingHighlights(true);
+          setCheckOpen(true);
+        }}
+        onSharePdf={() => void handlePdfAction('send')}
+        onPreviewPdf={() => void handlePdfAction('preview')}
       />
     </div>
   );
