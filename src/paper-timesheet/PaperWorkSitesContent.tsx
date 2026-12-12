@@ -125,20 +125,6 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
     return out.slice(0, 6);
   }, [open, tab, sheet, allWorkItems, sitePresets]);
 
-  const filteredCategories = useMemo(() => {
-    const q = filterText.trim().toLowerCase();
-    if (!q) return workCategories;
-    return workCategories
-      .map((cat) => {
-        const titleMatches = cat.title.toLowerCase().includes(q);
-        const matchingItems = titleMatches
-          ? cat.items
-          : cat.items.filter((item) => item.toLowerCase().includes(q));
-        return { ...cat, items: matchingItems };
-      })
-      .filter((cat) => cat.items.length > 0);
-  }, [workCategories, filterText]);
-
   const filteredSites = useMemo(() => {
     const q = filterText.trim().toLowerCase();
     if (!q) return sitePresets;
@@ -441,15 +427,15 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
           </div>
         )}
 
-        {(tab === 'work' ? allWorkItems.length > 6 : sitePresets.length > 6) && (
+        {tab === 'sites' && sitePresets.length > 6 && (
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
-              placeholder={tab === 'work' ? 'Search work list…' : 'Search saved sites…'}
-              aria-label="Filter saved list"
+              placeholder="Search saved sites…"
+              aria-label="Filter saved sites"
               className="w-full min-h-[32px] pl-8 pr-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs text-slate-800 dark:text-slate-100"
             />
             {filterText && (
@@ -469,25 +455,23 @@ export const PaperWorkSitesContent: React.FC<PaperWorkSitesContentProps> = ({
       {/* Scrollable Content */}
       <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
         {tab === 'work' ? (
-          filteredCategories.length === 0 ? (
+          workCategories.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 px-3 py-5 text-center space-y-2">
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {isSearching ? 'No matching work items.' : 'Work list is empty.'}
+                Work list is empty.
               </p>
-              {!isSearching && (
-                <button
-                  type="button"
-                  onClick={handleRestoreDefaults}
-                  className="min-h-[34px] px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Load default work list</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleRestoreDefaults}
+                className="min-h-[34px] px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Load default work list</span>
+              </button>
             </div>
           ) : (
-            filteredCategories.map((cat) => {
-              const isOpen = isSearching || expandedCategoryId === cat.id;
+            workCategories.map((cat) => {
+              const isOpen = expandedCategoryId === cat.id;
               return (
                 <div
                   key={cat.id}
