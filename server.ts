@@ -98,16 +98,13 @@ function formatCurrentSheetSummary(sheetRaw: unknown): string {
     }
     if (sanitizeShortString(r.hours, 16)) parts.push(`hours=${sanitizeShortString(r.hours, 16)}`);
     if (sanitizeShortString(r.lodge, 16)) parts.push(`lodge=${sanitizeShortString(r.lodge, 16)}`);
-    if (sanitizeShortString(r.location, 180)) {
-      parts.push(`site="${sanitizeShortString(r.location, 180)}"`);
-    }
-    if (sanitizeShortString(r.amWork, 350)) {
-      parts.push(`AM="${sanitizeShortString(r.amWork, 350)}"`);
-    }
-    if (sanitizeShortString(r.pmWork, 350)) {
-      parts.push(`PM="${sanitizeShortString(r.pmWork, 350)}"`);
-    }
-    return `  ${idx} (${dayName}): ${parts.length ? parts.join(', ') : '(blank)'}`;
+    const siteVal = sanitizeShortString(r.location, 180);
+    const amVal = sanitizeShortString(r.amWork, 350);
+    const pmVal = sanitizeShortString(r.pmWork, 350);
+    parts.push(`site=${siteVal ? `"${siteVal}"` : '(blank)'}`);
+    parts.push(`AM=${amVal ? `"${amVal}"` : '(blank)'}`);
+    parts.push(`PM=${pmVal ? `"${pmVal}"` : '(blank)'}`);
+    return `  ${idx} (${dayName}): ${parts.join(', ')}`;
   });
 
   return [
@@ -296,71 +293,139 @@ The user speaks or writes in Lithuanian, English, or mixed site slang (e.g., "Ic
 
 RULES:
 1. Map weekdays cleanly: 0=Monday (Pirmadienis), 1=Tuesday (Antradienis), 2=Wednesday (Trečiadienis), 3=Thursday (Ketvirtadienis), 4=Friday (Penktadienis), 5=Saturday (Šeštadienis), 6=Sunday (Sekmadienis).
-2. All timesheet box fields (location, amWork, pmWork) MUST be written in crisp, natural UK shopfitting English. Prefer matching exact saved site names (e.g., "Spar", "Iceland", "Cognita") and saved work phrasing where it fits, or write concise English work notes ending with a period (e.g., "Fitted doors and ironmongery.", "Installed ceiling grid and tiles.", "Laid flooring.").
-3. If the user names only one job for a day without saying morning vs afternoon (e.g. "ketvirtadienį dariau lubas"):
-   - If both AM and PM on that day are currently blank, fill amWork with that task and pmWork with "Continued with the morning’s work." (unless they mentioned two distinct tasks, in which case split them into amWork and pmWork).
-   - If amWork is already filled and pmWork is blank, fill pmWork unless they clearly asked to replace morning work.
-4. Times: Use HH:MM 24-hour format (e.g., "07:00", "19:00", "16:30"). In UK construction, "nuo 7 iki 7" or "7 to 7" means "07:00" to "19:00"; "iki pusės penkių" or "until 4:30" means "16:30". Do not fabricate start/finish times if the user only mentioned work or site!
+2. All timesheet box fields (location, amWork, pmWork) MUST be written in crisp, natural UK shopfitting English. Prefer matching exact saved site names (e.g., "Spar", "Iceland", "Cognita") and saved work phrasing where it fits, or write concise English work notes ending with a period (e.g., "Fitted doors and ironmongery.", "Installed ceiling tiles.", "Laid flooring.").
+3. CRITICAL WORK RULE:
+   - Whenever the user describes work done on a day whose AM box is currently (blank) and they didn't specify afternoon-only, you MUST put that English work description in "amWork" AND put "Continued with the morning’s work." in "pmWork" (or split two distinct jobs into "amWork" and "pmWork").
+   - NEVER output "Continued with the morning’s work." in "pmWork" unless "amWork" is also populated (either already non-blank on the sheet, or included in your same dayUpdate!).
+   - If AM on that day is already filled and PM is (blank), fill "pmWork" unless the user explicitly asked to replace morning work.
+4. Times: Use HH:MM 24-hour format (e.g., "07:00", "19:00", "16:30"). In UK construction, "nuo 7 iki 7" or "7 to 7" means "07:00" to "19:00"; "iki pusės penkių" or "until 4:30" means "16:30". Do not invent start/finish times if the user only mentioned work or site!
 5. Lodge: Format as "£50" etc. only if mentioned or implied (e.g. standard week).
 6. Standard week: Mon-Thu 07:00-19:00 with £50 lodge, Fri 07:00-16:30 with no lodge.
 7. Only return fields the user actually asked to set, change, or clear. If the user is just asking a question (e.g., total hours, what is missing), return dayUpdates: [] and answer clearly in reply.
-8. Reply briefly (1-3 sentences) in the SAME language the user used (Lithuanian if user spoke/typed Lithuanian, English if English).`;
+8. Reply briefly (1-3 sentences) in the SAME language the user used (Lithuanian if user spoke/typed Lithuanian, English if English), matching ONLY what you actually placed in dayUpdates.
 
-      const parseResponse = await withRetry(() =>
-        ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents: prompt,
-          config: {
-            systemInstruction,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                reply: {
-                  type: Type.STRING,
-                  description:
-                    'Short, helpful reply in the same language the user used (Lithuanian or English).',
-                },
-                headerUpdates: {
-                  type: Type.OBJECT,
-                  properties: {
-                    employee: { type: Type.STRING },
-                    foreman: { type: Type.STRING },
-                    weekOffset: {
-                      type: Type.INTEGER,
-                      description: '0=this week, -1=last week, -2=2 weeks ago, -3=3 weeks ago.',
-                    },
-                  },
-                },
-                dayUpdates: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      dayIndex: { type: Type.INTEGER },
-                      start: { type: Type.STRING },
-                      finish: { type: Type.STRING },
-                      lodge: { type: Type.STRING },
-                      hours: { type: Type.STRING },
-                      location: { type: Type.STRING },
-                      amWork: { type: Type.STRING },
-                      pmWork: { type: Type.STRING },
-                      clearDay: { type: Type.BOOLEAN },
-                      clearJobs: { type: Type.BOOLEAN },
-                    },
-                    required: ['dayIndex'],
-                  },
-                },
+EXAMPLE:
+User: "Antradienį Spar dariau duris, ketvirtadienį Icelande lubas" (when Tue and Thu AM/PM are blank)
+Output:
+{
+  "reply": "Įrašiau antradienio (Spar – durys) ir ketvirtadienio (Iceland – lubos) darbus.",
+  "dayUpdates": [
+    { "dayIndex": 1, "location": "Spar", "amWork": "Fitted doors and ironmongery.", "pmWork": "Continued with the morning’s work." },
+    { "dayIndex": 3, "location": "Iceland", "amWork": "Installed ceiling tiles.", "pmWork": "Continued with the morning’s work." }
+  ]
+}`;
+
+      const parseSchema = {
+        type: Type.OBJECT,
+        properties: {
+          reply: {
+            type: Type.STRING,
+            description:
+              'Short, helpful reply in the same language the user used (Lithuanian or English).',
+          },
+          headerUpdates: {
+            type: Type.OBJECT,
+            properties: {
+              employee: { type: Type.STRING },
+              foreman: { type: Type.STRING },
+              weekOffset: {
+                type: Type.INTEGER,
+                description: '0=this week, -1=last week, -2=2 weeks ago, -3=3 weeks ago.',
               },
-              required: ['reply', 'dayUpdates'],
             },
           },
-        })
-      );
+          dayUpdates: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                dayIndex: {
+                  type: Type.INTEGER,
+                  description: '0=Mon, 1=Tue, 2=Wed, 3=Thu, 4=Fri, 5=Sat, 6=Sun.',
+                },
+                start: { type: Type.STRING, description: 'Start time HH:MM 24h.' },
+                finish: { type: Type.STRING, description: 'Finish time HH:MM 24h.' },
+                lodge: { type: Type.STRING, description: 'Lodge allowance e.g. £50.' },
+                hours: { type: Type.STRING, description: 'Explicit hours if given.' },
+                location: {
+                  type: Type.STRING,
+                  description: 'Site/shop name e.g. Spar, Iceland, Cognita.',
+                },
+                amWork: {
+                  type: Type.STRING,
+                  description:
+                    'Morning work (07:00-13:00 box) in English ending with a period. Always fill this when describing work for a day whose AM box is blank.',
+                },
+                pmWork: {
+                  type: Type.STRING,
+                  description:
+                    'Afternoon work (13:00-19:00 box) in English ending with a period, e.g. "Continued with the morning’s work.".',
+                },
+                clearDay: { type: Type.BOOLEAN },
+                clearJobs: { type: Type.BOOLEAN },
+              },
+              propertyOrdering: [
+                'dayIndex',
+                'start',
+                'finish',
+                'lodge',
+                'hours',
+                'location',
+                'amWork',
+                'pmWork',
+                'clearDay',
+                'clearJobs',
+              ],
+              required: ['dayIndex'],
+            },
+          },
+        },
+        required: ['reply', 'dayUpdates'],
+      };
 
-      const rawJson = (parseResponse.text ?? '{}').trim();
-      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+      const callModel = (userPrompt: string) =>
+        withRetry(() =>
+          ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: userPrompt,
+            config: {
+              systemInstruction,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+              responseMimeType: 'application/json',
+              responseSchema: parseSchema,
+            },
+          })
+        );
+
+      const parseResponse = await callModel(prompt);
+      let rawJson = (parseResponse.text ?? '{}').trim();
+      let parsed = JSON.parse(rawJson) as Record<string, unknown>;
+
+      // Self-heal if model returned "Continued with the morning's work." without filling missing amWork
+      const sheetObj =
+        body.sheet && typeof body.sheet === 'object' ? (body.sheet as Record<string, unknown>) : {};
+      const existingDays = Array.isArray(sheetObj.days) ? sheetObj.days : [];
+      const initialUpdates = Array.isArray(parsed.dayUpdates) ? parsed.dayUpdates : [];
+      const needsAmFix = initialUpdates.some((u) => {
+        if (!u || typeof u !== 'object') return false;
+        const item = u as Record<string, unknown>;
+        const idx = typeof item.dayIndex === 'number' ? Math.trunc(item.dayIndex) : -1;
+        if (idx < 0 || idx > 6) return false;
+        const existingRow = (existingDays[idx] && typeof existingDays[idx] === 'object'
+          ? existingDays[idx]
+          : {}) as IncomingDayRow;
+        const hasExistingAm = Boolean(sanitizeShortString(existingRow.amWork, 350));
+        const hasNewAm = Boolean(sanitizeShortString(item.amWork, 350));
+        const pmStr = sanitizeShortString(item.pmWork, 350);
+        return /continued with the morning/i.test(pmStr) && !hasNewAm && !hasExistingAm;
+      });
+
+      if (needsAmFix) {
+        const repairPrompt = `${prompt}\n\nCORRECTION NEEDED: Your previous JSON (${rawJson}) set pmWork to "Continued with the morning’s work." while leaving "amWork" empty on a day where AM is currently (blank). Return the complete corrected JSON with the English task filled into "amWork" for every affected day.`;
+        const repairedResponse = await callModel(repairPrompt);
+        rawJson = (repairedResponse.text ?? rawJson).trim();
+        parsed = JSON.parse(rawJson) as Record<string, unknown>;
+      }
 
       res.json({
         transcript: transcript || undefined,

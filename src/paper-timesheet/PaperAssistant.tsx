@@ -382,7 +382,8 @@ function applyAssistantPlanToSheet(
 
     if (typeof upd.pmWork === 'string' && upd.pmWork.trim()) {
       const val = upd.pmWork.trim().slice(0, 350);
-      if (val !== row.pmWork) {
+      const isContinuedMorning = /continued with the morning/i.test(val);
+      if ((!isContinuedMorning || row.amWork.trim()) && val !== row.pmWork) {
         row.pmWork = val;
         changes.push(`${dayLabel} PM: ${val}`);
       }
