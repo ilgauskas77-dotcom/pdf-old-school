@@ -134,8 +134,9 @@ function extractErrorDetails(err: unknown): { status: number; message: string } 
 
   if (statusCode === 403 || rawMessage.includes('API_KEY_INVALID')) {
     return {
-      status: 403,
-      message: 'API key error. Please check your Gemini API key in Settings > Secrets.',
+      // Return 400 instead of 403 so reverse-proxy error interception does not swallow the JSON error.
+      status: 400,
+      message: 'Gemini API key error. Please check your Gemini API key in Settings > Secrets.',
     };
   }
   if (statusCode === 429) {
@@ -144,8 +145,10 @@ function extractErrorDetails(err: unknown): { status: number; message: string } 
       message: 'Too many requests right now. Please wait a moment and try again.',
     };
   }
+  const safeStatus =
+    statusCode >= 400 && statusCode < 500 && statusCode !== 403 ? statusCode : 500;
   return {
-    status: statusCode >= 400 && statusCode < 600 ? statusCode : 500,
+    status: safeStatus,
     message: rawMessage,
   };
 }
@@ -179,7 +182,7 @@ async function startServer() {
   app.post('/api/assistant/parse', async (req, res) => {
     const ai = getAi();
     if (!ai) {
-      res.status(503).json({
+      res.status(500).json({
         error:
           'Gemini API key is not configured yet. Please add GEMINI_API_KEY in Settings > Secrets.',
       });
@@ -373,6 +376,10 @@ RULES:
       const { status, message } = extractErrorDetails(err);
       res.status(status).json({ error: message });
     }
+  });
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API route not found.' });
   });
 
   if (IS_PROD) {

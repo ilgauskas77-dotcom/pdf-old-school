@@ -1,0 +1,10 @@
+{
+  "name": "GranSheet",
+  "description": "One-handed GranSheet with A4 PDF export, drag-to-copy cells, and AI voice & text assistant.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
