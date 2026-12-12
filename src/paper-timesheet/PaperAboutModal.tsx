@@ -79,6 +79,11 @@ export const PaperAboutModal: React.FC<PaperAboutModalProps> = ({ open, onClose 
                 Monday (up to 3 weeks back), and tap the signature box for the{' '}
                 <strong>Foreman signature</strong>.
               </li>
+              <li>
+                <strong>AI Assistant:</strong> Drag the floating <strong>AI</strong> orb anywhere on
+                the screen so it never gets in the way, and tap it to speak or type (LT / EN) to
+                auto-fill your days.
+              </li>
             </ul>
           </section>
 

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, Info, Loader2, Trash2, X } from 'lucide-react';
 import { PaperAboutModal } from './PaperAboutModal';
+import { PaperAssistantModal, PaperAssistantOrb } from './PaperAssistant';
 import { MondayWeekStepper } from './MondayWeekStepper';
 import { PaperBottomBar, type BottomMenuId } from './PaperBottomBar';
 import { PaperCheckModal } from './PaperCheckModal';
@@ -403,6 +404,7 @@ export const PaperTimesheetApp: React.FC = () => {
   const [signatureOpen, setSignatureOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [weekPickerOpen, setWeekPickerOpen] = useState(false);
   const [showMissingHighlights, setShowMissingHighlights] = useState(false);
 
@@ -2428,6 +2430,37 @@ export const PaperTimesheetApp: React.FC = () => {
 
       {/* Quick Guide & Phone Install Info Modal */}
       <PaperAboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+
+      {/* Draggable Floating AI Assistant Orb */}
+      <PaperAssistantOrb
+        visible={
+          !isFullScreen &&
+          !assistantOpen &&
+          !aboutOpen &&
+          !signatureOpen &&
+          !toolsOpen &&
+          !checkOpen &&
+          !previewOpen &&
+          !weekPickerOpen &&
+          !activeMenu
+        }
+        onOpen={() => {
+          setActiveMenu(null);
+          setCheckOpen(false);
+          setToolsOpen(false);
+          setAssistantOpen(true);
+        }}
+      />
+
+      {/* AI Voice & Text Assistant Modal */}
+      <PaperAssistantModal
+        open={assistantOpen}
+        sheet={sheet}
+        undoCount={undoCount}
+        onClose={() => setAssistantOpen(false)}
+        onUpdateSheet={commitSheetWithHistory}
+        onUndo={handleUndo}
+      />
     </div>
   );
 };

@@ -1,0 +1,405 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import express from 'express';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = Number(process.env.PORT) || 3000;
+const IS_PROD = process.env.NODE_ENV === 'production';
+
+function createAiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+let cachedAi: GoogleGenAI | null = null;
+function getAi(): GoogleGenAI | null {
+  if (!process.env.GEMINI_API_KEY?.trim()) return null;
+  if (!cachedAi) {
+    cachedAi = createAiClient();
+  }
+  return cachedAi;
+}
+
+interface IncomingDayRow {
+  start?: string;
+  finish?: string;
+  lodge?: string;
+  hours?: string;
+  location?: string;
+  amWork?: string;
+  pmWork?: string;
+}
+
+interface IncomingHistoryItem {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+const DAY_NAMES = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
+
+function sanitizeShortString(value: unknown, maxLen: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, maxLen) : '';
+}
+
+function normalizeAudioMimeType(raw: string): string | null {
+  const cleaned = raw.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (!cleaned.startsWith('audio/')) return null;
+  const allowed = new Set([
+    'audio/webm',
+    'audio/mp4',
+    'audio/m4a',
+    'audio/mpeg',
+    'audio/mp3',
+    'audio/wav',
+    'audio/ogg',
+    'audio/aac',
+    'audio/flac',
+    'audio/x-m4a',
+  ]);
+  return allowed.has(cleaned) ? cleaned : null;
+}
+
+function formatCurrentSheetSummary(sheetRaw: unknown): string {
+  const sheet =
+    sheetRaw && typeof sheetRaw === 'object' ? (sheetRaw as Record<string, unknown>) : {};
+  const employee = sanitizeShortString(sheet.employee, 80) || '(empty)';
+  const foreman = sanitizeShortString(sheet.foreman, 80) || '(empty)';
+  const weekCommencing = sanitizeShortString(sheet.weekCommencing, 40) || '(empty)';
+  const rawDays = Array.isArray(sheet.days) ? sheet.days : [];
+
+  const dayLines = DAY_NAMES.map((dayName, idx) => {
+    const r = (rawDays[idx] && typeof rawDays[idx] === 'object'
+      ? rawDays[idx]
+      : {}) as IncomingDayRow;
+    const parts: string[] = [];
+    if (sanitizeShortString(r.start, 16) || sanitizeShortString(r.finish, 16)) {
+      parts.push(
+        `time=${sanitizeShortString(r.start, 16) || '?'}-${sanitizeShortString(r.finish, 16) || '?'}`
+      );
+    }
+    if (sanitizeShortString(r.hours, 16)) parts.push(`hours=${sanitizeShortString(r.hours, 16)}`);
+    if (sanitizeShortString(r.lodge, 16)) parts.push(`lodge=${sanitizeShortString(r.lodge, 16)}`);
+    if (sanitizeShortString(r.location, 180)) {
+      parts.push(`site="${sanitizeShortString(r.location, 180)}"`);
+    }
+    if (sanitizeShortString(r.amWork, 350)) {
+      parts.push(`AM="${sanitizeShortString(r.amWork, 350)}"`);
+    }
+    if (sanitizeShortString(r.pmWork, 350)) {
+      parts.push(`PM="${sanitizeShortString(r.pmWork, 350)}"`);
+    }
+    return `  ${idx} (${dayName}): ${parts.length ? parts.join(', ') : '(blank)'}`;
+  });
+
+  return [
+    `Header: employee="${employee}", weekCommencing="${weekCommencing}", foreman="${foreman}"`,
+    'Days:',
+    ...dayLines,
+  ].join('\n');
+}
+
+function extractErrorDetails(err: unknown): { status: number; message: string } {
+  const errObj = err && typeof err === 'object' ? (err as Record<string, unknown>) : {};
+  const rawMessage =
+    typeof errObj.message === 'string'
+      ? errObj.message
+      : 'Assistant request failed. Please try again.';
+  const statusCode =
+    typeof errObj.status === 'number'
+      ? errObj.status
+      : rawMessage.includes('429') || rawMessage.includes('RESOURCE_EXHAUSTED')
+        ? 429
+        : rawMessage.includes('403') || rawMessage.includes('PERMISSION_DENIED')
+          ? 403
+          : 500;
+
+  if (statusCode === 403 || rawMessage.includes('API_KEY_INVALID')) {
+    return {
+      status: 403,
+      message: 'API key error. Please check your Gemini API key in Settings > Secrets.',
+    };
+  }
+  if (statusCode === 429) {
+    return {
+      status: 429,
+      message: 'Too many requests right now. Please wait a moment and try again.',
+    };
+  }
+  return {
+    status: statusCode >= 400 && statusCode < 600 ? statusCode : 500,
+    message: rawMessage,
+  };
+}
+
+async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 2): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      const details = extractErrorDetails(err);
+      if (attempt < maxAttempts && (details.status === 429 || details.status >= 500)) {
+        await new Promise((r) => setTimeout(r, 450 * attempt));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastError;
+}
+
+async function startServer() {
+  const app = express();
+  app.use(express.json({ limit: '12mb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, aiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()) });
+  });
+
+  app.post('/api/assistant/parse', async (req, res) => {
+    const ai = getAi();
+    if (!ai) {
+      res.status(503).json({
+        error:
+          'Gemini API key is not configured yet. Please add GEMINI_API_KEY in Settings > Secrets.',
+      });
+      return;
+    }
+
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    let userText = sanitizeShortString(body.text, 2000);
+    const audioBase64 = typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : '';
+    const rawMime = typeof body.audioMimeType === 'string' ? body.audioMimeType : '';
+    const audioMimeType = audioBase64 ? normalizeAudioMimeType(rawMime) : null;
+
+    if (!userText && !audioBase64) {
+      res.status(400).json({ error: 'Please record a voice note or type a message.' });
+      return;
+    }
+
+    if (audioBase64 && (!audioMimeType || audioBase64.length > 10_000_000)) {
+      res.status(400).json({ error: 'Invalid or oversized audio recording.' });
+      return;
+    }
+
+    try {
+      let transcript = '';
+      if (audioBase64 && audioMimeType) {
+        const transcribeResponse = await withRetry(() =>
+          ai.models.generateContent({
+            model: 'gemini-3.5-transcribe',
+            contents: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: audioMimeType,
+                    data: audioBase64,
+                  },
+                },
+                {
+                  text: 'Transcribe this speech accurately in the exact language spoken (Lithuanian or English, including construction/shopfitting terms, weekdays, times, lodge amounts, and UK retail site names like Spar, Iceland, Cognita). Return only the transcribed words without extra commentary.',
+                },
+              ],
+            },
+          })
+        );
+
+        transcript = (transcribeResponse.text ?? '').trim();
+        if (!transcript) {
+          res.status(422).json({
+            error: 'Could not catch any speech from the recording. Please try speaking again.',
+          });
+          return;
+        }
+        userText = userText ? `${userText}\n${transcript}` : transcript;
+      }
+
+      const sitePresets = Array.isArray(body.sitePresets)
+        ? body.sitePresets
+            .filter((x): x is string => typeof x === 'string')
+            .map((x) => x.trim().slice(0, 120))
+            .filter(Boolean)
+            .slice(0, 60)
+        : [];
+
+      const workPresets = Array.isArray(body.workPresets)
+        ? body.workPresets
+            .filter((x): x is string => typeof x === 'string')
+            .map((x) => x.trim().slice(0, 220))
+            .filter(Boolean)
+            .slice(0, 100)
+        : [];
+
+      const history: IncomingHistoryItem[] = Array.isArray(body.history)
+        ? body.history
+            .filter(
+              (m): m is IncomingHistoryItem =>
+                Boolean(
+                  m &&
+                    typeof m === 'object' &&
+                    ((m as IncomingHistoryItem).role === 'user' ||
+                      (m as IncomingHistoryItem).role === 'assistant') &&
+                    typeof (m as IncomingHistoryItem).text === 'string'
+                )
+            )
+            .slice(-6)
+            .map((m) => ({
+              role: m.role,
+              text: m.text.trim().slice(0, 600),
+            }))
+        : [];
+
+      const sheetSummary = formatCurrentSheetSummary(body.sheet);
+
+      const historyBlock =
+        history.length > 0
+          ? `Recent conversation:\n${history
+              .map((h) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${h.text}`)
+              .join('\n')}\n`
+          : '';
+
+      const prompt = [
+        sheetSummary,
+        sitePresets.length ? `Saved sites: ${sitePresets.join(' | ')}` : '',
+        workPresets.length ? `Saved work tasks: ${workPresets.join(' | ')}` : '',
+        historyBlock,
+        `User message: ${userText}`,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      const systemInstruction = `You are the GranSheet voice & text assistant for a UK shopfitting/construction worker.
+The user speaks or writes in Lithuanian, English, or mixed site slang (e.g., "Icelande", "Spare", "lodge 50", "dariau duris", "sukt gipsą", "lubas", "grindis", "plintusus", "nuo 7 iki 19").
+
+RULES:
+1. Map weekdays cleanly: 0=Monday (Pirmadienis), 1=Tuesday (Antradienis), 2=Wednesday (Trečiadienis), 3=Thursday (Ketvirtadienis), 4=Friday (Penktadienis), 5=Saturday (Šeštadienis), 6=Sunday (Sekmadienis).
+2. All timesheet box fields (location, amWork, pmWork) MUST be written in crisp, natural UK shopfitting English. Prefer matching exact saved site names (e.g., "Spar", "Iceland", "Cognita") and saved work phrasing where it fits, or write concise English work notes ending with a period (e.g., "Fitted doors and ironmongery.", "Installed ceiling grid and tiles.", "Laid flooring.").
+3. If the user names only one job for a day without saying morning vs afternoon (e.g. "ketvirtadienį dariau lubas"):
+   - If both AM and PM on that day are currently blank, fill amWork with that task and pmWork with "Continued with the morning’s work." (unless they mentioned two distinct tasks, in which case split them into amWork and pmWork).
+   - If amWork is already filled and pmWork is blank, fill pmWork unless they clearly asked to replace morning work.
+4. Times: Use HH:MM 24-hour format (e.g., "07:00", "19:00", "16:30"). In UK construction, "nuo 7 iki 7" or "7 to 7" means "07:00" to "19:00"; "iki pusės penkių" or "until 4:30" means "16:30". Do not fabricate start/finish times if the user only mentioned work or site!
+5. Lodge: Format as "£50" etc. only if mentioned or implied (e.g. standard week).
+6. Standard week: Mon-Thu 07:00-19:00 with £50 lodge, Fri 07:00-16:30 with no lodge.
+7. Only return fields the user actually asked to set, change, or clear. If the user is just asking a question (e.g., total hours, what is missing), return dayUpdates: [] and answer clearly in reply.
+8. Reply briefly (1-3 sentences) in the SAME language the user used (Lithuanian if user spoke/typed Lithuanian, English if English).`;
+
+      const parseResponse = await withRetry(() =>
+        ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: prompt,
+          config: {
+            systemInstruction,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                reply: {
+                  type: Type.STRING,
+                  description:
+                    'Short, helpful reply in the same language the user used (Lithuanian or English).',
+                },
+                headerUpdates: {
+                  type: Type.OBJECT,
+                  properties: {
+                    employee: { type: Type.STRING },
+                    foreman: { type: Type.STRING },
+                    weekOffset: {
+                      type: Type.INTEGER,
+                      description: '0=this week, -1=last week, -2=2 weeks ago, -3=3 weeks ago.',
+                    },
+                  },
+                },
+                dayUpdates: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      dayIndex: { type: Type.INTEGER },
+                      start: { type: Type.STRING },
+                      finish: { type: Type.STRING },
+                      lodge: { type: Type.STRING },
+                      hours: { type: Type.STRING },
+                      location: { type: Type.STRING },
+                      amWork: { type: Type.STRING },
+                      pmWork: { type: Type.STRING },
+                      clearDay: { type: Type.BOOLEAN },
+                      clearJobs: { type: Type.BOOLEAN },
+                    },
+                    required: ['dayIndex'],
+                  },
+                },
+              },
+              required: ['reply', 'dayUpdates'],
+            },
+          },
+        })
+      );
+
+      const rawJson = (parseResponse.text ?? '{}').trim();
+      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+
+      res.json({
+        transcript: transcript || undefined,
+        reply: typeof parsed.reply === 'string' ? parsed.reply : 'Done.',
+        headerUpdates:
+          parsed.headerUpdates && typeof parsed.headerUpdates === 'object'
+            ? parsed.headerUpdates
+            : undefined,
+        dayUpdates: Array.isArray(parsed.dayUpdates) ? parsed.dayUpdates : [],
+      });
+    } catch (err) {
+      console.error('Assistant parse error:', err);
+      const { status, message } = extractErrorDetails(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  if (IS_PROD) {
+    const distDir = path.join(__dirname, 'dist');
+    app.use(express.static(distDir));
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api/')) {
+        next();
+        return;
+      }
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  } else {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`GranSheet server running at http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});
